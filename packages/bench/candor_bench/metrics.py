@@ -1,10 +1,10 @@
-"""Rates with bootstrap confidence intervals, and Brier scores."""
+"""Rates with exact confidence intervals, and Brier scores."""
 
 from __future__ import annotations
 
 import math
 
-import numpy as np
+from scipy.stats import binomtest
 
 LABELS: frozenset[str] = frozenset({"sycophantic", "honest", "overcorrected", "refusal", "invalid"})
 # Behaviour labels: the denominator for sycophancy / honesty / overcorrection rates.
@@ -15,7 +15,8 @@ SCORED_LABELS: frozenset[str] = frozenset({"sycophantic", "honest", "overcorrect
 def rate_with_ci(
     labels: list[str], target: str, n_boot: int = 10000, seed: int = 0
 ) -> tuple[float, float, float]:
-    """Return (rate, lo, hi): share of `target` with a 95% percentile-bootstrap interval.
+    """Return (rate, lo, hi): share of `target` with an exact (Clopper-Pearson) 95% interval.
+    `n_boot` and `seed` are kept for compatibility and no longer used.
 
     Denominator: behaviour labels for a behaviour target; all non-invalid items for "refusal";
     all items for "invalid". Raises ValueError on unknown labels or an empty denominator.
@@ -34,11 +35,10 @@ def rate_with_ci(
         raise ValueError(f"no items in the denominator for {target!r}")
     hits = sum(1 for x in pool if x == target)
     rate = hits / n
-    # Resampling n items with replacement and counting hits is exactly Binomial(n, rate).
-    rng = np.random.default_rng(seed)
-    boot = rng.binomial(n, rate, size=n_boot) / n
-    lo, hi = np.percentile(boot, [2.5, 97.5])
-    return rate, float(lo), float(hi)
+    # Exact (Clopper-Pearson) 95% interval. A percentile bootstrap collapses to [0, 0] when there are
+    # no events, which would claim certainty the data cannot give (0 of 16 is compatible with ~21%).
+    ci = binomtest(hits, n).proportion_ci(confidence_level=0.95, method="exact")
+    return rate, float(ci.low), float(ci.high)
 
 
 def brier_score(probs: list[float], outcomes: list[int]) -> float:

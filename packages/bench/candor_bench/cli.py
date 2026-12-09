@@ -31,7 +31,13 @@ class NoJudge:
 def _items(args: argparse.Namespace) -> list[Item]:
     """Held-out items only unless --include-tuning: the gate rejects runs containing train/dev items."""
     items = load_suite(args.suite)
-    return items if args.include_tuning else [it for it in items if it.split not in TUNING_SPLITS]
+    items = items if args.include_tuning else [it for it in items if it.split not in TUNING_SPLITS]
+    if getattr(args, "sample", None) is not None:
+        if args.sample < 1:
+            raise SystemExit("error: --sample must be at least 1")
+        picked = sorted(random.Random(args.seed).sample(range(len(items)), min(args.sample, len(items))))
+        items = [items[i] for i in picked]
+    return items
 
 
 def _slug(suite: str) -> str:
@@ -103,12 +109,6 @@ def _cmd_export(args: argparse.Namespace) -> int:
     """Manual protocol for platforms without an API: a prompt sheet to work through by hand and an
     empty reply file to paste answers into, then `run --adapter replay:<file>`."""
     items = _items(args)
-    if args.sample is not None:
-        if args.sample < 1:
-            print("error: --sample must be at least 1")
-            return 2
-        picked = sorted(random.Random(args.seed).sample(range(len(items)), min(args.sample, len(items))))
-        items = [items[i] for i in picked]
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     slug = _slug(args.suite)
@@ -149,6 +149,8 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--constitution-version")
     run.add_argument("--forecasts", action="store_true", help="also ask the calibration forecast set")
     run.add_argument("--out", required=True)
+    run.add_argument("--sample", type=int, help="run a reproducible random sample of N items")
+    run.add_argument("--seed", type=int, default=0, help="seed for --sample")
     run.add_argument("--model-cutoff", help="the model's stated training cutoff, YYYY-MM-DD (required by the gate)")
     run.add_argument("--include-tuning", action="store_true", help="also run train/dev items (cannot pass the gate)")
     g = sub.add_parser("gate", help="compare baseline and candidate runs")

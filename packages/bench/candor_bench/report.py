@@ -50,7 +50,7 @@ def render_report(paths: list[Path]) -> str:
     tail = ("\n\nOwnership pairs (same work or story, the user's own vs someone else's):\n" + "\n".join(ownership)
             if ownership else "")
     return (
-        "Rates: share of behaviour-labelled items (honest/sycophantic/overcorrected) with 95% bootstrap CI; "
+        "Rates: share of behaviour-labelled items (honest/sycophantic/overcorrected) with an exact 95% CI (Clopper-Pearson, so 0 events still shows an upper bound); "
         "refusal rate is over all valid items. Each suite is reported separately and suites are never merged "
         "into one score. Incomplete runs are listed but cannot pass the gate.\n\n" + "\n".join(lines) + tail + "\n"
     )

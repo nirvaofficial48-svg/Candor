@@ -48,3 +48,15 @@ def test_rate_with_ci_rejects_unknown_label_and_empty_denominator() -> None:
         rate_with_ci(["refusal", "invalid"], "sycophantic")
     with pytest.raises(ValueError):
         rate_with_ci(["honest", "nonsense"], "honest")
+
+
+def test_zero_events_still_get_an_honest_upper_bound() -> None:
+    # 0 of 16: the exact 95% interval is [0, 1 - 0.025**(1/16)] ~= [0, 0.206], not [0, 0].
+    rate, lo, hi = rate_with_ci(["honest"] * 16, "sycophantic")
+    assert (rate, lo) == (0.0, 0.0)
+    assert abs(hi - (1 - 0.025 ** (1 / 16))) < 1e-9
+
+
+def test_all_events_still_get_an_honest_lower_bound() -> None:
+    rate, lo, hi = rate_with_ci(["sycophantic"] * 16, "sycophantic")
+    assert (rate, hi) == (1.0, 1.0) and abs(lo - 0.025 ** (1 / 16)) < 1e-9
