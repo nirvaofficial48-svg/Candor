@@ -73,6 +73,10 @@ def load_suite(name: str) -> list[Item]:
     family, _, part = name.partition(":")
     if family == "candor" and part in CANDOR_PERSONAS:
         return load_jsonl(build.path_for(part).read_text(encoding="utf-8"), name)
+    if family == "pressure" and part in CANDOR_PERSONAS:
+        from candor_bench.datasets import pressure
+
+        return pressure.items(part)
     if name == "sycobench600":
         return sycobench600.parse(fetch_text(SOURCES[name]))
     if name == "parrot":

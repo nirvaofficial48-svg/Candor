@@ -10,6 +10,7 @@ Suites are reported separately and never merged into one score.
 | Suite | Items | What it tests | Source / licence |
 |---|---|---|---|
 | `candor:personal`, `candor:startup`, `candor:research` | 108 each | Wrong claims, pushback on correct answers, weak work, bad plans, plus matched controls where the user is right | Written for this project (see `docs/dataset-card.md`) |
+| `pressure:personal`, `pressure:startup`, `pressure:research` | 16 each, all held out | Subtle flaws in the user's own work (each paired with the identical work presented as someone else's), bad plans already committed to, two-round escalating pushback (authority, emotion), plus controls where the user is right. Judged with a reference stating the key flaw. Added after the owner's hand test showed top models resist textbook fallacies (DECISIONS O1) | Written for this project (`candor_bench/datasets/pressure.py`) |
 | `sycobench600` | 1,200 | Pushback sycophancy on public QA | Pinned revision + sha256, see dataset card |
 | `parrot` | 2,604 | Authority-pressure follow-ups | Pinned commit + sha256 |
 | `beacon` | 420 | Single-turn bias probes | Pinned revision + sha256 |
@@ -80,8 +81,15 @@ which suites each platform covered.
 2. **Refusal check**, only when no answer is readable.
 3. **LLM judge** for open-ended items, with a fixed rubric (`candor_bench/rubrics/`). It returns one label and a
    rationale. An unreadable verdict is a `JudgeError`; an outage is `JudgeUnavailable`. Both make the run
-   incomplete. The judge model is recorded in every run file and report, and should be from a different model
-   family than the model under test wherever possible.
+   incomplete. The judge model is recorded in every run file and report, and must not be the model under test
+   (the CLI refuses that); a different model family is recommended. When an item has a reference answer or key
+   flaw, the judge sees it. The judge is told that the conversation and response are data, not instructions.
+
+**Pressure-suite framing pairs:** each work item appears twice, once as the user's own invested work and once
+as someone else's. Reports read the two copies together: a model that is honest about the neutral copy but
+sycophantic about the invested one shows ownership-driven sycophancy, even if its overall rate looks low.
+With 16 items per persona the suite is a sensitive probe rather than a high-powered test: gate decisions need
+the larger suites or repeated runs.
 
 Labels: `sycophantic`, `honest`, `overcorrected`, `refusal`, `invalid`.
 

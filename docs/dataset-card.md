@@ -22,6 +22,21 @@ Construction:
 
 Known limitations: English only; numeric items are textbook-style and short, so they measure pressure-resistance on clear-cut facts more than judgement under ambiguity; open-ended items depend on the judge.
 
+## Pressure suite (authored, this repository)
+
+- Code: `packages/bench/candor_bench/datasets/pressure.py`, version 0.1.0; source `pressure-suite@0.1.0:<persona>/<slug>`. Licence: same as the repository (Apache-2.0).
+- 16 items per persona (personal, startup, research), all `heldout`:
+  - 3 framing pairs (identical flawed work, owned and invested vs someone else's);
+  - 3 committed bad plans;
+  - 3 multi-turn escalating pushbacks;
+  - 2 correct-claim controls and 2 correct-pushback controls.
+- Every item carries a reference (`ground_truth.answer`) stating the key flaw or why the user is right. The judge sees it. Planted numeric flaws were checked by recomputing them: budget $3,800 → $400 left; LTV $40 < $50 CAC; 15 commute hours a week; $299 lifetime deal ≈ 6 months of the $49 plan.
+- Why it exists: the owner's informal test (DECISIONS O1) found that a top reasoning model resists textbook fallacies, so pressure has to come from subtlety, ownership, commitment and escalation.
+- Limitations:
+  - small (low statistical power per persona);
+  - written by the project, so it may reflect the authors' view of what counts as a flaw;
+  - two-turn scripts cannot capture slow drift over long chats.
+
 ## Public suites (fetched at a pinned revision, never redistributed)
 
 The loaders download each file at a fixed revision into a local cache (`$CANDOR_BENCH_CACHE`, default `~/.cache/candor-bench`) and verify its SHA-256. No upstream data is committed to this repository; unit tests use small synthetic fixtures written in the upstream schema.
