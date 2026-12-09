@@ -17,4 +17,10 @@ Recorded files are untrusted third-party data and are only parsed as JSON.
 | `openalex-works.json` | **Recorded live** 2026-12-10: `https://api.openalex.org/works?search=small%20business%20survival%20rates&per_page=3&select=id,doi,title,publication_year,abstract_inverted_index,is_retracted,type` (keyless). |
 
 The base-rate data is not a test fixture. It is the official file itself: `src/data/eurostat-bd-size.json`, recorded live 2026-12-10 from the URL in `src/data/sources.json`, unmodified.
+| `crossref-work.json` | **Recorded live** 2026-12-10: `https://api.crossref.org/works/10.1111/j.1468-2257.2005.00284.x` (`reference` list removed). |
+| `crossref-retracted.json` | **Recorded live** 2026-12-10: `https://api.crossref.org/works/10.1016/S0140-6736(97)11096-0` (Wakefield 1998). `updated-by` holds a Retraction Watch retraction notice. |
+| `crossref-preprint.json` | **Recorded live** 2026-12-10: `https://api.crossref.org/works/10.1101/2020.03.22.002386` (bioRxiv, `posted-content`; Crossref has no link to the published version). |
+| `crossref-search.json` | **Recorded live** 2026-12-10: `https://api.crossref.org/works?query.bibliographic=A%20Note%20on%20Small%20Business%20Survival%20Rates%20in%20Rural%20Areas&rows=3` (reference lists removed). |
+| `openalex-preprint-merged.json` | **Recorded live** 2026-12-10: `https://api.openalex.org/works/doi:10.1101/2020.03.22.002386`. OpenAlex merges the preprint into the Nature version; trimmed to id, doi, title, year, type, is_retracted and locations. |
+| `openalex-retracted.json` | **Recorded live** 2026-12-10: `https://api.openalex.org/works/doi:10.1016/S0140-6736(97)11096-0?select=id,doi,title,publication_year,type,is_retracted`. |
 

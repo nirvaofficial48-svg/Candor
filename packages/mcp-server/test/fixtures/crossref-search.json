@@ -1,0 +1,382 @@
+{
+ "status": "ok",
+ "message-type": "work-list",
+ "message-version": "1.0.0",
+ "message": {
+  "facets": {},
+  "total-results": 3835887,
+  "items": [
+   {
+    "indexed": {
+     "date-parts": [
+      [
+       2026,
+       1,
+       5
+      ]
+     ],
+     "date-time": "2026-01-05T22:25:03Z",
+     "timestamp": 1767651903404
+    },
+    "reference-count": 32,
+    "publisher": "Wiley",
+    "issue": "3",
+    "license": [
+     {
+      "start": {
+       "date-parts": [
+        [
+         2015,
+         9,
+         1
+        ]
+       ],
+       "date-time": "2015-09-01T00:00:00Z",
+       "timestamp": 1441065600000
+      },
+      "content-version": "tdm",
+      "delay-in-days": 3744,
+      "URL": "http://doi.wiley.com/10.1002/tdm_license_1.1"
+     }
+    ],
+    "content-domain": {
+     "domain": [],
+     "crossmark-restriction": false
+    },
+    "short-container-title": [
+     "Growth and Change"
+    ],
+    "published-print": {
+     "date-parts": [
+      [
+       2005,
+       6
+      ]
+     ]
+    },
+    "DOI": "10.1111/j.1468-2257.2005.00284.x",
+    "type": "journal-article",
+    "created": {
+     "date-parts": [
+      [
+       2005,
+       7,
+       29
+      ]
+     ],
+     "date-time": "2005-07-29T11:45:05Z",
+     "timestamp": 1122637505000
+    },
+    "page": "428-440",
+    "source": "Crossref",
+    "is-referenced-by-count": 13,
+    "title": [
+     "A Note on Small Business Survival Rates in Rural Areas: The Case of Washington State"
+    ],
+    "prefix": "10.1111",
+    "volume": "36",
+    "author": [
+     {
+      "given": "GRANT D.",
+      "family": "FORSYTH",
+      "sequence": "first",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     }
+    ],
+    "member": "311",
+    "container-title": [
+     "Growth and Change"
+    ],
+    "language": "en",
+    "deposited": {
+     "date-parts": [
+      [
+       2021,
+       7,
+       5
+      ]
+     ],
+     "date-time": "2021-07-05T21:56:37Z",
+     "timestamp": 1625522197000
+    },
+    "score": 40.909355,
+    "resource": {
+     "primary": {
+      "URL": "https://onlinelibrary.wiley.com/doi/10.1111/j.1468-2257.2005.00284.x"
+     }
+    },
+    "issued": {
+     "date-parts": [
+      [
+       2005,
+       6
+      ]
+     ]
+    },
+    "references-count": 32,
+    "journal-issue": {
+     "issue": "3",
+     "published-print": {
+      "date-parts": [
+       [
+        2005,
+        6
+       ]
+      ]
+     }
+    },
+    "alternative-id": [
+     "10.1111/j.1468-2257.2005.00284.x"
+    ],
+    "URL": "https://doi.org/10.1111/j.1468-2257.2005.00284.x",
+    "ISSN": [
+     "0017-4815",
+     "1468-2257"
+    ],
+    "issn-type": [
+     {
+      "value": "0017-4815",
+      "type": "print"
+     },
+     {
+      "value": "1468-2257",
+      "type": "electronic"
+     }
+    ],
+    "published": {
+     "date-parts": [
+      [
+       2005,
+       6
+      ]
+     ]
+    }
+   },
+   {
+    "indexed": {
+     "date-parts": [
+      [
+       2022,
+       3,
+       30
+      ]
+     ],
+     "date-time": "2022-03-30T10:05:44Z",
+     "timestamp": 1648634744756
+    },
+    "reference-count": 0,
+    "publisher": "Organisation for Economic Co-Operation and Development  (OECD)",
+    "content-domain": {
+     "domain": [],
+     "crossmark-restriction": false
+    },
+    "DOI": "10.1787/888933625927",
+    "type": "component",
+    "created": {
+     "date-parts": [
+      [
+       2017,
+       12,
+       1
+      ]
+     ],
+     "date-time": "2017-12-01T13:51:41Z",
+     "timestamp": 1512136301000
+    },
+    "source": "Crossref",
+    "is-referenced-by-count": 0,
+    "title": [
+     "Figure 3.19. Business survival rates by urban-rural regional typology"
+    ],
+    "prefix": "10.1787",
+    "member": "1963",
+    "deposited": {
+     "date-parts": [
+      [
+       2021,
+       9,
+       4
+      ]
+     ],
+     "date-time": "2021-09-04T00:18:40Z",
+     "timestamp": 1630714720000
+    },
+    "score": 32.936317,
+    "resource": {
+     "primary": {
+      "URL": "https://statlinks.oecdcode.org/842017131P1G019.xlsx"
+     }
+    },
+    "issued": {
+     "date-parts": [
+      [
+       null
+      ]
+     ]
+    },
+    "references-count": 0,
+    "URL": "https://doi.org/10.1787/888933625927"
+   },
+   {
+    "indexed": {
+     "date-parts": [
+      [
+       2025,
+       5,
+       7
+      ]
+     ],
+     "date-time": "2025-05-07T18:40:11Z",
+     "timestamp": 1746643211299,
+     "version": "3.40.5"
+    },
+    "reference-count": 0,
+    "publisher": "Safeerana Publisher",
+    "issue": "2",
+    "license": [
+     {
+      "start": {
+       "date-parts": [
+        [
+         2024,
+         10,
+         31
+        ]
+       ],
+       "date-time": "2024-10-31T00:00:00Z",
+       "timestamp": 1730332800000
+      },
+      "content-version": "unspecified",
+      "delay-in-days": 0,
+      "URL": "https://creativecommons.org/licenses/by-nc/4.0"
+     }
+    ],
+    "content-domain": {
+     "domain": [],
+     "crossmark-restriction": false
+    },
+    "short-container-title": [
+     "commo"
+    ],
+    "abstract": "<jats:p>This study examines digital marketing as a survival strategy for rural MSMEs during the pandemic, focusing on Nganjuk Regency, East Java. The background highlights the challenges of digital adaptation in rural areas, which differ significantly from urban contexts, and the high failure rates in sustaining digital operations. The research aims to understand the socio-technical adaptation processes underlying rural MSMEs' use of digital platforms by integrating the Technology Acceptance Model with Javanese cultural values. The methodology employs a 12-month mixed-methods approach, combining quantitative surveys of 70 MSMEs, digital ethnography (120 hours), transaction data analysis, and in-depth interviews. Key findings reveal four unique adaptation strategies: platform syncretism, social commerce adaptation, proxy digitalization, and offline-online bundling, demonstrating how rural MSMEs blend digital logics with local business traditions. These findings contribute to the concept of \"indigenous digital marketing\" and challenge universal assumptions in digitalization paradigms.</jats:p>",
+    "DOI": "10.59689/commo.v5i2.1185",
+    "type": "journal-article",
+    "created": {
+     "date-parts": [
+      [
+       2025,
+       5,
+       7
+      ]
+     ],
+     "date-time": "2025-05-07T18:08:19Z",
+     "timestamp": 1746641299000
+    },
+    "page": "101-112",
+    "source": "Crossref",
+    "is-referenced-by-count": 0,
+    "title": [
+     "Digital Marketing as a Survival Strategy for Small Businesses in Rural Areas During Pandemics"
+    ],
+    "prefix": "10.59689",
+    "volume": "5",
+    "author": [
+     {
+      "given": "Lulud",
+      "family": "Widjayanti",
+      "sequence": "first",
+      "affiliation": [],
+      "role": [
+       {
+        "role": "author",
+        "vocabulary": "crossref"
+       }
+      ]
+     }
+    ],
+    "member": "39159",
+    "published-online": {
+     "date-parts": [
+      [
+       2024,
+       10,
+       31
+      ]
+     ]
+    },
+    "container-title": [
+     "Commodities, Journal of Economic and Business"
+    ],
+    "deposited": {
+     "date-parts": [
+      [
+       2025,
+       5,
+       7
+      ]
+     ],
+     "date-time": "2025-05-07T18:08:20Z",
+     "timestamp": 1746641300000
+    },
+    "score": 29.717686,
+    "resource": {
+     "primary": {
+      "URL": "https://ejournal.ijshs.org/index.php/commo/article/view/1185"
+     }
+    },
+    "issued": {
+     "date-parts": [
+      [
+       2024,
+       10,
+       31
+      ]
+     ]
+    },
+    "references-count": 0,
+    "journal-issue": {
+     "issue": "2",
+     "published-online": {
+      "date-parts": [
+       [
+        2024,
+        10,
+        31
+       ]
+      ]
+     }
+    },
+    "URL": "https://doi.org/10.59689/commo.v5i2.1185",
+    "ISSN": [
+     "2723-6544"
+    ],
+    "issn-type": [
+     {
+      "value": "2723-6544",
+      "type": "electronic"
+     }
+    ],
+    "published": {
+     "date-parts": [
+      [
+       2024,
+       10,
+       31
+      ]
+     ]
+    }
+   }
+  ],
+  "items-per-page": 3,
+  "query": {
+   "start-index": 0,
+   "search-terms": null
+  }
+ }
+}

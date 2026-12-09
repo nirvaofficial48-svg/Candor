@@ -10,6 +10,7 @@ import { imf } from '../../src/connectors/imf.js';
 import { oecd } from '../../src/connectors/oecd.js';
 import { worldBank } from '../../src/connectors/worldBank.js';
 import { baseRateGet } from '../../src/tools/baseRate.js';
+import { createCitationVerifier } from '../../src/tools/citation.js';
 import { createEvidenceSearch } from '../../src/tools/evidence.js';
 import { createForecastLookup } from '../../src/tools/forecast.js';
 
@@ -38,6 +39,23 @@ describe('live smoke: tools (plan 03 Task 5)', { timeout: 120_000 }, () => {
     show('baserate', r);
     expect(r.ok).toBe(true);
   });
+});
+
+describe('live smoke: citations (plan 03 Task 6)', { timeout: 120_000 }, () => {
+  const cases: [string, Parameters<ReturnType<typeof createCitationVerifier>>[0], string][] = [
+    ['ok', { doi: '10.1111/j.1468-2257.2005.00284.x', year: 2005 }, 'verified'],
+    ['typo', { doi: '10.1111/j.1468-2257.2005.00284.xx' }, 'not_found'],
+    ['retracted', { doi: '10.1016/S0140-6736(97)11096-0' }, 'retracted'],
+    ['preprint', { doi: '10.1101/2020.03.22.002386' }, 'preprint_published'],
+    ['title-wrong-year', { title: 'A Note on Small Business Survival Rates in Rural Areas: The Case of Washington State', year: 2009 }, 'mismatch'],
+  ];
+  for (const [name, q, expected] of cases) {
+    it(`citation ${name} → ${expected}`, async () => {
+      const r = await createCitationVerifier(ctx)(q);
+      show(`citation-${name}`, r);
+      expect(r.ok && r.data.status).toBe(expected);
+    });
+  }
 });
 
 describe('live smoke', { timeout: 120_000 }, () => {

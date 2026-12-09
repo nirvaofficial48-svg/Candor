@@ -1,0 +1,108 @@
+{
+ "id": "https://openalex.org/W3022285953",
+ "doi": "https://doi.org/10.1038/s41586-020-2286-9",
+ "title": "A SARS-CoV-2 protein interaction map reveals targets for drug repurposing",
+ "publication_year": 2020,
+ "type": "article",
+ "is_retracted": false,
+ "locations": [
+  {
+   "landing_page_url": "https://doi.org/10.1038/s41586-020-2286-9",
+   "version": "publishedVersion",
+   "source": {
+    "display_name": "Nature"
+   }
+  },
+  {
+   "landing_page_url": "https://doi.org/10.1101/2020.03.22.002386",
+   "version": "submittedVersion",
+   "source": {
+    "display_name": "bioRxiv (Cold Spring Harbor Laboratory)"
+   }
+  },
+  {
+   "landing_page_url": "https://pubmed.ncbi.nlm.nih.gov/32353859",
+   "version": "publishedVersion",
+   "source": {
+    "display_name": "PubMed"
+   }
+  },
+  {
+   "landing_page_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7431030/",
+   "version": "acceptedVersion",
+   "source": {
+    "display_name": "PubMed Central"
+   }
+  },
+  {
+   "landing_page_url": "https://escholarship.org/uc/item/2gt3q50x",
+   "version": "submittedVersion",
+   "source": {
+    "display_name": "eScholarship (California Digital Library)"
+   }
+  },
+  {
+   "landing_page_url": "https://escholarship.org/uc/item/9v71w6zc",
+   "version": "submittedVersion",
+   "source": {
+    "display_name": "eScholarship (California Digital Library)"
+   }
+  },
+  {
+   "landing_page_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC7239059/",
+   "version": "submittedVersion",
+   "source": {
+    "display_name": "PubMed Central"
+   }
+  },
+  {
+   "landing_page_url": "https://pubmed.ncbi.nlm.nih.gov/32511329",
+   "version": "submittedVersion",
+   "source": {
+    "display_name": "PubMed"
+   }
+  },
+  {
+   "landing_page_url": "https://doi.org/10.17615/62wq-w434",
+   "version": "submittedVersion",
+   "source": {
+    "display_name": "Carolina Digital Repository (University of North Carolina at Chapel Hill)"
+   }
+  },
+  {
+   "landing_page_url": "https://hal.inrae.fr/hal-04181569",
+   "version": "submittedVersion",
+   "source": {
+    "display_name": "HAL"
+   }
+  },
+  {
+   "landing_page_url": "https://www.nature.com/articles/s41586-020-2286-9",
+   "version": "submittedVersion",
+   "source": {
+    "display_name": "RePEc: Research Papers in Economics"
+   }
+  },
+  {
+   "landing_page_url": "https://escholarship.org/uc/item/1ch8v2qc",
+   "version": "submittedVersion",
+   "source": {
+    "display_name": "eScholarship (California Digital Library)"
+   }
+  },
+  {
+   "landing_page_url": "https://www.zora.uzh.ch/handle/20.500.14742/221032",
+   "version": "submittedVersion",
+   "source": {
+    "display_name": "Zurich Open Repository and Archive (University of Zurich)"
+   }
+  },
+  {
+   "landing_page_url": "https://doi.org/10.17615/62wq-w434",
+   "version": null,
+   "source": {
+    "display_name": "UNC Libraries"
+   }
+  }
+ ]
+}

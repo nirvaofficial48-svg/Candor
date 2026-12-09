@@ -18,6 +18,7 @@ has to read each page in a browser and, for commercial use, a legal reviewer sho
 | SEC EDGAR | `edgar` | https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data | not read (HTTP 403) | unknown. Fair access needs a contact User-Agent; the 10 requests/second cap is unverified. | unknown | false / unknown |
 | Eurostat (bd_size, base rates) | `tools/baseRate` (curated file) | https://ec.europa.eu/eurostat/about-us/policies/copyright | not read | unknown (not read; believed to allow reuse with attribution, unverified) | unknown | false / unknown |
 | OpenAlex (evidence search) | `tools/evidence` | https://openalex.org/ (terms page) | not read | unknown. Keyless use shares a small free daily budget per IP. The API offered to create a key by email; not done (account creation needs the owner's OK). | unknown | false / unknown |
+| Crossref REST API (citations) | `tools/citation` | https://www.crossref.org/documentation/retrieve-metadata/rest-api/ | not read | unknown. Metadata is generally offered for reuse, but this is unverified. The "polite pool" asks for a contact email, which is not sent (no owner details in requests). | unknown | false / unknown |
 
 ## Access behaviour verified live (2026-12-10)
 
@@ -60,3 +61,12 @@ Sources tried and not usable without the owner:
 - OECD Economic Outlook: HTTP 500 on every query that day.
 - BLS business survival tables: HTTP 403 to automated clients.
 - Census Business Dynamics Statistics: now needs an API key (H6).
+
+### Task 6 live checks (2026-12-10)
+
+`-t citation` run: **5/5 as expected**.
+- Correct DOI: `verified`.
+- DOI with a typo: `not_found`.
+- Wakefield 1998: `retracted` (Crossref `updated-by`, sourced from Retraction Watch).
+- bioRxiv 10.1101/2020.03.22.002386: `preprint_published`, pointing to Nature 10.1038/s41586-020-2286-9 (via OpenAlex).
+- Right title with the wrong year: `mismatch`.
