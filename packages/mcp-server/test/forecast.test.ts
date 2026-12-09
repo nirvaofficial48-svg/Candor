@@ -26,9 +26,10 @@ describe('forecastLookup', () => {
     expect(Object.keys(byInst).sort()).toEqual(['IMF World Economic Outlook (October 2026)', 'World Bank Global Economic Prospects']);
     const imf = byInst['IMF World Economic Outlook (October 2026)'];
     const wb = byInst['World Bank Global Economic Prospects'];
-    expect(imf?.value).toMatchObject({ publishedOn: '2026-10-08', horizon: '2027', value: 2.3, unit: 'Annual percent change', outdated: false });
+    expect(imf?.value).toMatchObject({ publishedOn: '2026-10-08', horizon: '2027', value: 2.3, unit: 'annual percent change', outdated: false });
+    expect(imf?.value.measure?.text).toBe('Real GDP growth');
     expect(wb?.value).toMatchObject({ publishedOn: '2026-06-11', horizon: '2027', value: 2.1, outdated: false });
-    expect(wb?.value.measure).toMatch(/2010-19 prices/);
+    expect(wb?.value.measure?.text).toMatch(/2010-19 prices/);
     for (const f of r.data.forecasts) {
       expect(f.provenance[0]).toMatchObject({ kind: 'sourced' });
       expect(f.provenance[0]?.url).toMatch(/^https:\/\//);
@@ -49,8 +50,9 @@ describe('forecastLookup', () => {
     const ctx = routed(gdpRoutes(), DEC_2026);
     const r = await createForecastLookup(ctx)({ topic: 'gdp growth', geography: 'USA', horizon: '2027' });
     if (!r.ok) throw new Error(r.error.message);
-    expect(r.data.disagreement).toMatchObject({ min: 2.1, max: 2.3 });
-    expect(r.data.disagreement?.note).toMatch(/different/i);
+    expect(r.data.disagreement?.value).toMatchObject({ min: 2.1, max: 2.3 });
+    expect(r.data.disagreement?.value.note).toMatch(/different/i);
+    expect(r.data.disagreement?.provenance[0]?.kind).toBe('computed');
     const text = JSON.stringify(r.data);
     expect(text).not.toMatch(/"(mean|average|avg|consensus)"/i);
     expect(text).not.toContain('2.2'); // the midpoint of 2.1 and 2.3 must not appear

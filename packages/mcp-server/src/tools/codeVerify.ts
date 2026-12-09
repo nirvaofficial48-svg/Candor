@@ -68,7 +68,8 @@ export const defaultResolveCommand: ResolveCommand = async (dir, command) => {
         scripts = pkg.scripts as Record<string, unknown>;
       }
     } catch (e: unknown) {
-      return { skip: `package.json could not be read: ${e instanceof Error ? e.message : String(e)}` };
+      // The parser's message quotes file content (project text), so it is not echoed.
+      return { skip: `package.json could not be read (${e instanceof SyntaxError ? 'not valid JSON' : 'read error'})` };
     }
     if (typeof scripts[command] !== 'string') return { skip: `no "${command}" script in package.json` };
     const pm = (await exists(join(dir, 'pnpm-lock.yaml')))

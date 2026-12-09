@@ -10,6 +10,16 @@ export interface EdgarQuery {
 
 const asArray = (v: unknown): unknown[] | null => (Array.isArray(v) ? (v as unknown[]) : null);
 
+const ACCESSION = /^\d{10}-\d{2}-\d{6}$/;
+const FORM = /^[A-Z0-9][A-Z0-9 /.-]{0,19}$/i;
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const DOCUMENT = /^[A-Za-z0-9][A-Za-z0-9._-]{0,150}$/;
+
+export interface EdgarFilings {
+  filings: Filing[];
+  notes: string[];
+}
+
 export interface Filing {
   accessionNumber: string;
   form: string;
@@ -25,13 +35,13 @@ export interface Filing {
  * The contact comes from configuration and is never invented. The SEC page could not be read
  * automatically on 2026-12-10, so the 10/s figure is unverified (docs/data-source-terms.md).
  */
-export function edgar(o: { clock?: Clock; userAgent?: string; cacheTtlMs?: number } = {}): Connector<EdgarQuery, Filing[]> {
+export function edgar(o: { clock?: Clock; userAgent?: string; cacheTtlMs?: number } = {}): Connector<EdgarQuery, EdgarFilings> {
   const client = new SourceClient({ ...o, perSecond: 10 });
   return {
     id: 'sec-edgar',
     termsAudited: false,
     commercialUseAllowed: 'unknown',
-    async fetch(q: EdgarQuery, ctx: ConnectorContext): Promise<ToolResult<Sourced<Filing[]>>> {
+    async fetch(q: EdgarQuery, ctx: ConnectorContext): Promise<ToolResult<Sourced<EdgarFilings>>> {
       if (!o.userAgent) {
         return fail('NOT_CONFIGURED', 'SEC EDGAR requires a User-Agent with a contact address (set it in the server configuration)', false);
       }
@@ -57,20 +67,35 @@ export function edgar(o: { clock?: Clock; userAgent?: string; cacheTtlMs?: numbe
       if (n === 0) return fail('EMPTY_SERIES', `EDGAR lists no recent filings for CIK ${q.cik}`, false);
       const cikNum = String(Number(q.cik));
       const filings: Filing[] = [];
+      let skipped = 0;
       for (let i = 0; i < n; i++) {
-        const accessionNumber = String(acc[i]);
-        const primaryDocument = String(doc[i]);
+        // Every field must match its documented format: these strings appear in tool output (design §7).
+        const accessionNumber = acc[i];
+        const formType = form[i];
+        const filingDate = filed[i];
+        const primaryDocument = doc[i];
         const reportDate = reportDates[i];
+        if (
+          typeof accessionNumber !== 'string' || !ACCESSION.test(accessionNumber) ||
+          typeof formType !== 'string' || !FORM.test(formType) ||
+          typeof filingDate !== 'string' || !DATE.test(filingDate) ||
+          typeof primaryDocument !== 'string' || !DOCUMENT.test(primaryDocument)
+        ) {
+          skipped++;
+          continue;
+        }
         filings.push({
           accessionNumber,
-          form: String(form[i]),
-          filingDate: String(filed[i]),
-          ...(typeof reportDate === 'string' && reportDate ? { reportDate } : {}),
+          form: formType,
+          filingDate,
+          ...(typeof reportDate === 'string' && DATE.test(reportDate) ? { reportDate } : {}),
           primaryDocument,
           url: `https://www.sec.gov/Archives/edgar/data/${cikNum}/${accessionNumber.replace(/-/g, '')}/${primaryDocument}`,
         });
       }
-      return ok(provenanceFor(filings, 'U.S. SEC EDGAR', url, client.clock.now()));
+      if (filings.length === 0) return fail('UPSTREAM_ERROR', 'no EDGAR filing row had the expected format', false);
+      const notes = skipped ? [`${skipped} filing rows did not match the expected format and were left out`] : [];
+      return ok(provenanceFor({ filings, notes }, 'U.S. SEC EDGAR', url, client.clock.now()));
     },
   };
 }

@@ -9,11 +9,13 @@
     "typecheck": "tsc --noEmit -p tsconfig.json"
   },
   "devDependencies": {
+    "@modelcontextprotocol/client": "2.5.0",
     "@types/node": "^26.6.11",
     "typescript": "~6.0.3",
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
     "@stdlib/stats-base-dists-chisquare-cdf": "^0.3.1",
     "@stdlib/stats-base-dists-chisquare-pdf": "^0.2.3",
     "@stdlib/stats-base-dists-chisquare-quantile": "^0.2.3",

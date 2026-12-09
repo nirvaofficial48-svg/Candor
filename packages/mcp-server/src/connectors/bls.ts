@@ -1,4 +1,5 @@
-import { fail, ok, type ToolResult } from '../core/errors.js';
+import { fail, ok, withDetail, type ToolResult } from '../core/errors.js';
+import { wrapUntrusted } from '../core/untrusted.js';
 import type { Sourced } from '../core/provenance.js';
 import type { Clock, Connector, ConnectorContext } from './base.js';
 import { SourceClient, finishSeries, invalid, isRecord, provenanceFor, safeId, type Series } from './series.js';
@@ -36,23 +37,25 @@ export function bls(o: { clock?: Clock; apiKey?: string; cacheTtlMs?: number } =
       if (!r.ok) return r;
       const body = r.data;
       if (!isRecord(body)) return fail('UPSTREAM_ERROR', 'BLS returned an unexpected payload', false);
-      const messages = Array.isArray(body.message) ? body.message.map(String) : [];
+      // BLS messages are the source's own text: passed on only as untrusted (design §7).
+      const messages = Array.isArray(body.message) ? body.message.filter((m): m is string => typeof m === 'string' && m.trim() !== '') : [];
+      const sourceNotes = messages.map((m) => wrapUntrusted(m, 'BLS message'));
       if (body.status !== 'REQUEST_SUCCEEDED') {
-        return fail('UPSTREAM_ERROR', `BLS did not process the request: ${messages.join('; ') || String(body.status)}`, true);
+        return withDetail(fail('UPSTREAM_ERROR', 'BLS did not process the request', true), messages.join('; '), 'BLS message');
       }
       const results = isRecord(body.Results) && Array.isArray(body.Results.series) ? body.Results.series : [];
       const s: unknown = results[0];
       const data = isRecord(s) && Array.isArray(s.data) ? s.data : [];
       if (data.length === 0) {
         return messages.length > 0
-          ? fail('NOT_FOUND', `BLS: ${messages.join('; ')}`, false)
+          ? withDetail(fail('NOT_FOUND', `BLS returned no data for ${q.seriesId} and a message (the series may not exist)`, false), messages.join('; '), 'BLS message')
           : fail('EMPTY_SERIES', `BLS has no observations for ${q.seriesId}`, false);
       }
       const points: { date: string; value: number }[] = [];
       let frequency = '';
       let skipped = 0;
       for (const row of data) {
-        if (!isRecord(row) || typeof row.year !== 'string' || typeof row.period !== 'string') continue;
+        if (!isRecord(row) || typeof row.year !== 'string' || !/^\d{4}$/.test(row.year) || typeof row.period !== 'string') continue;
         const d = toDate(row.year, row.period);
         const v = Number(row.value);
         if (d === null || typeof row.value !== 'string' || !Number.isFinite(v)) {
@@ -67,12 +70,11 @@ export function bls(o: { clock?: Clock; apiKey?: string; cacheTtlMs?: number } =
       const series = finishSeries(
         {
           id: q.seriesId,
-          title: q.seriesId,
-          unit: '',
+          ...(sourceNotes.length ? { sourceNotes } : {}),
           frequency,
           points,
           notes: [
-            ...(messages.length ? [`BLS notes: ${messages.join('; ')}`] : []),
+            ...(messages.length ? ['BLS attached messages to this series (see sourceNotes)'] : []),
             ...(skipped ? [`${skipped} rows (annual averages or unparsable values) were left out`] : []),
           ],
         },

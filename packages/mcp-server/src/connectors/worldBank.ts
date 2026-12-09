@@ -1,7 +1,7 @@
 import { fail, ok, type ToolResult } from '../core/errors.js';
 import type { Sourced } from '../core/provenance.js';
 import type { Clock, Connector, ConnectorContext } from './base.js';
-import { SourceClient, finishSeries, invalid, isRecord, provenanceFor, safeId, type Series, type SeriesPoint } from './series.js';
+import { PERIOD, SourceClient, finishSeries, invalid, isRecord, label, provenanceFor, safeId, type Series, type SeriesPoint } from './series.js';
 
 export interface WorldBankQuery {
   country: string;
@@ -34,8 +34,11 @@ export function worldBank(o: { clock?: Clock; cacheTtlMs?: number } = {}): Conne
           errorInBody: (b) => {
             const first: unknown = Array.isArray(b) ? b[0] : undefined;
             if (!isRecord(first) || !Array.isArray(first.message)) return null;
+            // The source's own wording is external text: report only a validated error code (design §7).
             const m: unknown = first.message[0];
-            return isRecord(m) ? `${String(m.key)}: ${String(m.value)}` : 'the source reported an error';
+            const id = isRecord(m) && typeof m.id === 'string' && /^\d{1,5}$/.test(m.id) ? m.id : undefined;
+            if (id === '120') return 'rejected the query (error 120: a parameter value is not valid; check the country and indicator codes)';
+            return id ? `rejected the query (error ${id})` : 'rejected the query';
           },
         },
         ctx,
@@ -54,16 +57,16 @@ export function worldBank(o: { clock?: Clock; cacheTtlMs?: number } = {}): Conne
       if (typeof meta.pages === 'number' && meta.pages > 1) {
         return fail('UPSTREAM_ERROR', 'World Bank result spans several pages; refusing to return a partial series', false);
       }
-      let title = q.indicator;
-      let unit = '';
+      let titleText: unknown;
+      let unitText: unknown;
       let missing = 0;
       let sourceName = 'World Bank, World Development Indicators';
       const points: SeriesPoint[] = [];
       for (const row of rows) {
         if (!isRecord(row)) continue;
-        if (isRecord(row.indicator) && typeof row.indicator.value === 'string') title = row.indicator.value;
-        if (typeof row.unit === 'string' && row.unit) unit = row.unit;
-        if (typeof row.value === 'number' && typeof row.date === 'string') {
+        if (isRecord(row.indicator) && typeof row.indicator.value === 'string') titleText = row.indicator.value;
+        if (typeof row.unit === 'string' && row.unit) unitText = row.unit;
+        if (typeof row.value === 'number' && typeof row.date === 'string' && PERIOD.test(row.date)) {
           // obs_status "F" is the source's own forecast label (verified live on Global Economic Prospects, 2026-12-10).
           points.push(row.obs_status === 'F' ? { date: row.date, value: row.value, projection: true } : { date: row.date, value: row.value });
         } else missing++;
@@ -77,9 +80,11 @@ export function worldBank(o: { clock?: Clock; cacheTtlMs?: number } = {}): Conne
         ...(projected ? [`${projected} values are labelled forecasts by the source`] : []),
       ];
       const now = client.clock.now();
-      const series = finishSeries({ id: q.indicator, title, unit, frequency: 'A', points, notes }, now);
+      const title = label(titleText, 'World Bank indicator name');
+      const unit = label(unitText, 'World Bank unit');
+      const series = finishSeries({ id: q.indicator, ...(title ? { title } : {}), ...(unit ? { unit } : {}), frequency: 'A', points, notes }, now);
       const publicUrl = `https://api.worldbank.org/v2/country/${q.country}/indicator/${q.indicator}?format=json${src}`;
-      const asOf = typeof meta.lastupdated === 'string' ? meta.lastupdated : undefined;
+      const asOf = typeof meta.lastupdated === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(meta.lastupdated) ? meta.lastupdated : undefined;
       return ok(provenanceFor(series, sourceName, publicUrl, now, asOf));
     },
   };

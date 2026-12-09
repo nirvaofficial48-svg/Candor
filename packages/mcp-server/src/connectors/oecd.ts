@@ -1,7 +1,9 @@
 import { fail, ok, type ToolResult } from '../core/errors.js';
 import type { Sourced } from '../core/provenance.js';
 import type { Clock, Connector, ConnectorContext } from './base.js';
-import { SourceClient, finishSeries, invalid, isRecord, provenanceFor, safeId, type Series } from './series.js';
+import { PERIOD, SourceClient, finishSeries, invalid, isRecord, label, provenanceFor, safeId, type Series } from './series.js';
+
+const CODE = /^[A-Za-z0-9_.@-]{1,40}$/;
 
 export interface OecdQuery {
   /** e.g. "OECD.SDD.STES,DSD_STES@DF_CLI" */
@@ -22,12 +24,14 @@ function readDims(structure: unknown): Dim[] | null {
   if (!isRecord(structure) || !isRecord(structure.dimensions) || !Array.isArray(structure.dimensions.observation)) return null;
   const dims: Dim[] = [];
   for (const d of structure.dimensions.observation) {
-    if (!isRecord(d) || typeof d.id !== 'string' || !Array.isArray(d.values)) return null;
-    dims.push({
-      id: d.id,
-      name: typeof d.name === 'string' ? d.name : d.id,
-      values: d.values.filter(isRecord).map((v) => ({ id: String(v.id), name: typeof v.name === 'string' ? v.name : String(v.id) })),
-    });
+    if (!isRecord(d) || typeof d.id !== 'string' || !CODE.test(d.id) || !Array.isArray(d.values)) return null;
+    const values: Dim['values'] = [];
+    for (const v of d.values) {
+      // Codes are used in tool-generated text, so they must look like codes; names stay external text.
+      if (!isRecord(v) || typeof v.id !== 'string' || !CODE.test(v.id)) return null;
+      values.push({ id: v.id, name: typeof v.name === 'string' ? v.name : v.id });
+    }
+    dims.push({ id: d.id, name: typeof d.name === 'string' ? d.name : d.id, values });
   }
   return dims;
 }
@@ -72,7 +76,7 @@ export function oecd(o: { clock?: Clock; cacheTtlMs?: number } = {}): Connector<
         const idx = k.split(':').map(Number);
         const v: unknown = Array.isArray(obs) ? obs[0] : undefined;
         const date = dims[timeIdx]?.values[idx[timeIdx] ?? -1]?.id;
-        if (typeof v !== 'number' || !Number.isFinite(v) || date === undefined) continue;
+        if (typeof v !== 'number' || !Number.isFinite(v) || date === undefined || !PERIOD.test(date)) continue;
         const seriesKey = idx.filter((_, i) => i !== timeIdx).join(':');
         const list = groups.get(seriesKey) ?? [];
         list.push({ date, value: v });
@@ -82,7 +86,7 @@ export function oecd(o: { clock?: Clock; cacheTtlMs?: number } = {}): Connector<
       if (groups.size > 1) {
         const differing = dims
           .filter((d, i) => i !== timeIdx && d.values.length > 1)
-          .map((d) => `${d.id} (${d.values.map((v) => `${v.id}=${v.name}`).join(', ')})`);
+          .map((d) => `${d.id} (${d.values.map((v) => v.id).join(', ')})`);
         return fail(
           'INVALID_INPUT',
           `the key matched ${groups.size} series; refusing to blend them. Specify: ${differing.join('; ')}`,
@@ -92,19 +96,22 @@ export function oecd(o: { clock?: Clock; cacheTtlMs?: number } = {}): Connector<
       const [seriesKey, points] = [...groups.entries()][0] ?? ['', []];
       const chosen = seriesKey.split(':').map(Number);
       const nonTime = dims.filter((_, i) => i !== timeIdx);
-      const label = (id: string) => {
+      const valueOf = (id: string) => {
         const pos = nonTime.findIndex((d) => d.id === id);
         return pos < 0 ? undefined : nonTime[pos]?.values[chosen[pos] ?? -1];
       };
-      const measure = label('MEASURE')?.name ?? q.dataflow;
-      const extras = ['ADJUSTMENT', 'TRANSFORMATION'].map((id) => label(id)?.name).filter((x): x is string => !!x && x !== 'Not applicable');
+      const measure = valueOf('MEASURE')?.name ?? q.dataflow;
+      const extras = ['ADJUSTMENT', 'TRANSFORMATION'].map((id) => valueOf(id)?.name).filter((x): x is string => !!x && x !== 'Not applicable');
+      const title = label([measure, ...extras].join(', '), 'OECD series name');
+      const unit = label(valueOf('UNIT_MEASURE')?.name, 'OECD unit');
+      const freq = valueOf('FREQ')?.id ?? '';
       const now = client.clock.now();
       const series = finishSeries(
         {
           id: `${q.dataflow}/${q.key}`,
-          title: [measure, ...extras].join(', '),
-          unit: label('UNIT_MEASURE')?.name ?? '',
-          frequency: label('FREQ')?.id ?? '',
+          ...(title ? { title } : {}),
+          ...(unit ? { unit } : {}),
+          frequency: /^[A-Z]{1,2}$/.test(freq) ? freq : '',
           points,
         },
         now,

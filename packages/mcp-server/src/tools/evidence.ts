@@ -75,7 +75,7 @@ export function createEvidenceSearch(ctx: ConnectorContext): (q: { query: string
         ...(abstract !== null ? { summary: wrapUntrusted(abstract, origin) } : {}),
         ...(typeof w.publication_year === 'number' ? { year: w.publication_year } : {}),
         ...(doiUrl ? { doi: doiUrl.slice('https://doi.org/'.length) } : {}),
-        ...(typeof w.type === 'string' ? { type: w.type } : {}),
+        ...(typeof w.type === 'string' && /^[a-z][a-z-]{0,39}$/.test(w.type) ? { type: w.type } : {}),
       };
       items.push(sourced(item, { kind: 'sourced', source: 'OpenAlex', url: doiUrl ?? w.id, retrievedAt }));
     }

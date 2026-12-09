@@ -1,5 +1,6 @@
 import { fail, ok, type ToolResult } from '../core/errors.js';
 import { sourced, type Sourced } from '../core/provenance.js';
+import { wrapUntrusted, type Untrusted } from '../core/untrusted.js';
 import { RateLimiter, TtlCache, fetchJson, systemClock, type Clock, type ConnectorContext } from './base.js';
 
 export interface SeriesPoint {
@@ -11,8 +12,10 @@ export interface SeriesPoint {
 
 export interface Series {
   id: string;
-  title: string;
-  unit: string;
+  /** The source's own name for the series: external text, untrusted. */
+  title?: Untrusted;
+  /** The source's own unit label: external text, untrusted. */
+  unit?: Untrusted;
   /** A annual, Q quarterly, M monthly, W weekly, D daily, or '' when unknown. */
   frequency: string;
   points: SeriesPoint[];
@@ -20,8 +23,10 @@ export interface Series {
   latestDate: string;
   /** True when latestDate is older than the source's expected cadence allows. */
   stale: boolean;
-  /** Plain-language caveats the assistant must pass on. */
+  /** Plain-language caveats the assistant must pass on. Tool-generated only. */
   notes: string[];
+  /** Messages the source attached to the data: external text, untrusted. */
+  sourceNotes?: Untrusted[];
 }
 
 /** Days after the end of the latest period before a series counts as stale (design decision, 2026-12-10). */
@@ -158,3 +163,11 @@ export function safeId(v: string, pattern = /^[A-Za-z0-9._@,+-]{1,120}$/): boole
 export const invalid = (what: string) => fail('INVALID_INPUT', `${what} contains characters that are not allowed`, false);
 
 export const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === 'object' && v !== null && !Array.isArray(v);
+
+/** Wrap a source-provided label as untrusted, or undefined when empty. */
+export function label(text: unknown, source: string): Untrusted | undefined {
+  return typeof text === 'string' && text.trim() ? wrapUntrusted(text, source) : undefined;
+}
+
+/** Period labels the connectors accept: YYYY, YYYY-Qn, YYYY-MM, YYYY-MM-DD. Anything else is not a date. */
+export const PERIOD = /^\d{4}(-(Q[1-4]|\d{2}(-\d{2})?))?$/;

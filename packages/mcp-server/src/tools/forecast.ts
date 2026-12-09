@@ -4,6 +4,7 @@ import type { Series } from '../connectors/series.js';
 import { worldBank } from '../connectors/worldBank.js';
 import { fail, ok, type ToolResult } from '../core/errors.js';
 import { sourced, type Sourced } from '../core/provenance.js';
+import type { Untrusted } from '../core/untrusted.js';
 
 export interface Forecast {
   institution: string;
@@ -12,9 +13,10 @@ export interface Forecast {
   /** Forecast year. */
   horizon: string;
   value: number;
+  /** Unit, from Candor's topic mapping (checked against each source's metadata on 2026-12-10). */
   unit: string;
-  /** What exactly is measured; institutions define the same topic differently. */
-  measure: string;
+  /** The source's own name for what is measured (definitions differ): external text, untrusted. */
+  measure?: Untrusted;
   /** Published more than OUTDATED_MONTHS months ago. */
   outdated: boolean;
 }
@@ -22,7 +24,7 @@ export interface Forecast {
 export interface ForecastResult {
   forecasts: Sourced<Forecast>[];
   /** Range across institutions for the same horizon. Deliberately no average. */
-  disagreement?: { min: number; max: number; note: string };
+  disagreement?: Sourced<{ min: number; max: number; note: string }>;
   unavailable: { institution: string; reason: string }[];
   notes: string[];
 }
@@ -40,17 +42,17 @@ export const OUTDATED_MONTHS = 18;
 interface Provider {
   institution: (s: Sourced<Series> | null) => string;
   fetch: (country: string, ctx: ConnectorContext) => Promise<ToolResult<Sourced<Series>>>;
-  unit?: string;
+  unit: string;
 }
 
 /** Topics with at least one verified forecast provider (checked live 2026-12-10). */
 const TOPICS: Readonly<Record<string, { aliases: RegExp; providers: (c: Connectors) => Provider[] }>> = {
   'gdp growth': {
     aliases: /\b(gdp|economic growth|growth of the economy|real growth)\b/i,
-    providers: (c) => [imfProvider(c.imf, 'NGDP_RPCH'), wbGepProvider(c.wb, 'NYGDPMKTPKDZ', 'Annual percent change')],
+    providers: (c) => [imfProvider(c.imf, 'NGDP_RPCH', 'annual percent change'), wbGepProvider(c.wb, 'NYGDPMKTPKDZ', 'annual percent change')],
   },
-  inflation: { aliases: /\b(inflation|consumer prices?|cpi)\b/i, providers: (c) => [imfProvider(c.imf, 'PCPIPCH')] },
-  unemployment: { aliases: /\b(unemployment|jobless)\b/i, providers: (c) => [imfProvider(c.imf, 'LUR')] },
+  inflation: { aliases: /\b(inflation|consumer prices?|cpi)\b/i, providers: (c) => [imfProvider(c.imf, 'PCPIPCH', 'annual percent change')] },
+  unemployment: { aliases: /\b(unemployment|jobless)\b/i, providers: (c) => [imfProvider(c.imf, 'LUR', 'percent of the labour force')] },
 };
 
 export const FORECAST_TOPICS = Object.keys(TOPICS);
@@ -60,8 +62,9 @@ interface Connectors {
   wb: Connector<{ country: string; indicator: string; source?: string }, Series>;
 }
 
-function imfProvider(c: Connectors['imf'], indicator: string): Provider {
+function imfProvider(c: Connectors['imf'], indicator: string, unit: string): Provider {
   return {
+    unit,
     institution: (s) => {
       const src = s?.provenance[0]?.source;
       return src?.startsWith('IMF World Economic Outlook') ? src : 'IMF World Economic Outlook';
@@ -140,8 +143,8 @@ export function createForecastLookup(ctx: ConnectorContext): (q: ForecastQuery) 
             publishedOn: prov.asOf,
             horizon,
             value: point.value,
-            unit: r.data.value.unit || p.unit || '',
-            measure: r.data.value.title,
+            unit: p.unit,
+            ...(r.data.value.title ? { measure: r.data.value.title } : {}),
             outdated,
           },
           prov,
@@ -152,11 +155,14 @@ export function createForecastLookup(ctx: ConnectorContext): (q: ForecastQuery) 
     const result: ForecastResult = { forecasts, unavailable, notes };
     if (forecasts.length >= 2) {
       const values = forecasts.map((f) => f.value.value);
-      result.disagreement = {
-        min: Math.min(...values),
-        max: Math.max(...values),
-        note: 'Range across institutions, not an average. Their definitions, methods and publication dates are different; compare the "measure" and "publishedOn" fields.',
-      };
+      result.disagreement = sourced(
+        {
+          min: Math.min(...values),
+          max: Math.max(...values),
+          note: 'Range across institutions, not an average. Their definitions, methods and publication dates are different; compare the "measure" and "publishedOn" fields.',
+        },
+        { kind: 'computed', source: 'Candor: lowest and highest of the forecasts listed', retrievedAt: new Date(now).toISOString() },
+      );
     }
     return ok(result);
   };

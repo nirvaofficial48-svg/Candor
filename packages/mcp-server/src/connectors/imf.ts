@@ -1,7 +1,8 @@
 import { fail, ok, type ToolResult } from '../core/errors.js';
 import type { Sourced } from '../core/provenance.js';
 import type { Clock, Connector, ConnectorContext } from './base.js';
-import { SourceClient, finishSeries, invalid, isRecord, provenanceFor, safeId, type Series, type SeriesPoint } from './series.js';
+import type { Untrusted } from '../core/untrusted.js';
+import { SourceClient, finishSeries, invalid, isRecord, label, provenanceFor, safeId, type Series, type SeriesPoint } from './series.js';
 
 export interface ImfQuery {
   indicator: string;
@@ -18,8 +19,8 @@ export interface ImfQuery {
 const META_URL = 'https://www.imf.org/external/datamapper/api/v1/indicators';
 
 interface IndicatorInfo {
-  label?: string;
-  unit?: string;
+  label?: Untrusted;
+  unit?: Untrusted;
   /** e.g. "World Economic Outlook (October 2026)" */
   edition?: string;
   editionYear?: number;
@@ -31,18 +32,19 @@ function readInfo(body: unknown, indicator: string): IndicatorInfo | null {
   const all = isRecord(body) ? body.indicators : undefined;
   const m = isRecord(all) ? all[indicator] : undefined;
   if (!isRecord(m)) return null;
-  const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
-  const edition = str(m.source);
-  const year = edition ? /\b(19|20)\d{2}\b/.exec(edition)?.[0] : undefined;
-  const lm = str(m['last-modified']);
-  const lastModified = lm && /^\d{4}-\d{2}-\d{2}/.test(lm) ? lm.slice(0, 10) : undefined;
+  // The edition is rebuilt from validated parts, never copied: source text is untrusted (design §7).
+  const ed = typeof m.source === 'string' ? /^World Economic Outlook \((January|April|July|October) ((?:19|20)\d{2})\)$/.exec(m.source.trim()) : null;
+  const lm = typeof m['last-modified'] === 'string' ? /^(\d{4}-\d{2}-\d{2})(?:[ T][\d:]+)?$/.exec(m['last-modified'].trim()) : null;
+  const lastModified = lm?.[1];
   const info: IndicatorInfo = {};
-  const label = str(m.label);
-  const unit = str(m.unit);
-  if (label) info.label = label;
+  const title = label(m.label, 'IMF indicator name');
+  const unit = label(m.unit, 'IMF unit');
+  if (title) info.label = title;
   if (unit) info.unit = unit;
-  if (edition) info.edition = edition;
-  if (year) info.editionYear = Number(year);
+  if (ed?.[1] && ed[2]) {
+    info.edition = `World Economic Outlook (${ed[1]} ${ed[2]})`;
+    info.editionYear = Number(ed[2]);
+  }
   if (lastModified) info.lastModified = lastModified;
   return info;
 }
@@ -79,8 +81,8 @@ export function imf(o: { clock?: Clock; cacheTtlMs?: number } = {}): Connector<I
       const result = finishSeries(
         {
           id: q.indicator,
-          title: info?.label ?? q.indicator,
-          unit: info?.unit ?? '',
+          ...(info?.label ? { title: info.label } : {}),
+          ...(info?.unit ? { unit: info.unit } : {}),
           frequency: 'A',
           points,
           notes: [

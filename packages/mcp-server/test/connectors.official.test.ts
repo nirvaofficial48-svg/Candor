@@ -49,7 +49,8 @@ describe('World Bank', () => {
     expect(r.ok).toBe(true);
     if (!r.ok) return;
     const s = r.data.value;
-    expect(s).toMatchObject({ id: 'NY.GDP.MKTP.CD', title: 'GDP (current US$)', frequency: 'A', stale: false });
+    expect(s).toMatchObject({ id: 'NY.GDP.MKTP.CD', frequency: 'A', stale: false });
+    expect(s.title).toEqual({ untrusted: true, source: 'World Bank indicator name', text: 'GDP (current US$)' });
     expect(s.points.at(-1)).toEqual({ date: '2025', value: 30769700000000 });
     expect(s.points.map((p) => p.date)).toEqual([...s.points.map((p) => p.date)].sort());
     expect(r.data.provenance[0]).toMatchObject({ kind: 'sourced', asOf: '2026-11-11', retrievedAt: '2026-12-10T02:30:00.000Z' });
@@ -107,7 +108,8 @@ describe('IMF DataMapper metadata', () => {
     const ctx = routed([['api/v1/indicators', fixture('imf-indicators.json')], ['api/v1/NGDP_RPCH', fixture('imf-ngdp-rpch.json')]], RECORDED);
     const r = await imf({ clock: ctx.clock }).fetch({ indicator: 'NGDP_RPCH', country: 'USA' }, ctx);
     if (!r.ok) throw new Error(r.error.message);
-    expect(r.data.value).toMatchObject({ title: 'Real GDP growth', unit: 'Annual percent change' });
+    expect([r.data.value.title?.text, r.data.value.unit?.text]).toEqual(['Real GDP growth', 'Annual percent change']);
+    expect(r.data.value.title?.untrusted).toBe(true);
     expect(r.data.provenance[0]).toMatchObject({ source: 'IMF World Economic Outlook (October 2026)', asOf: '2026-10-08' });
   });
 
@@ -173,8 +175,9 @@ describe('OECD SDMX', () => {
     const s = r.data.value;
     expect(s.points).toHaveLength(18);
     expect(s.points.map((p) => p.date)).toEqual([...s.points.map((p) => p.date)].sort());
-    expect(s).toMatchObject({ frequency: 'M', unit: 'Index' });
-    expect(s.title).toMatch(/Composite leading indicator/);
+    expect(s.frequency).toBe('M');
+    expect(s.unit?.text).toBe('Index');
+    expect(s.title?.text).toMatch(/Composite leading indicator/);
   });
 
   it('no observations → EMPTY_SERIES', async () => {
@@ -262,9 +265,9 @@ describe('SEC EDGAR', () => {
     if (!r.ok) throw new Error(r.error.message);
     expect(ctx.calls[0]?.url).toBe('https://data.sec.gov/submissions/CIK0000320193.json');
     expect(ctx.calls[0]?.headers['user-agent']).toBe('Example Org admin@example.org');
-    expect(r.data.value[0]).toMatchObject({ form: '10-K', filingDate: '2026-11-01', accessionNumber: '0000320193-26-000101' });
-    expect(r.data.value[0]?.url).toBe('https://www.sec.gov/Archives/edgar/data/320193/000032019326000101/exmp-20260927.htm');
-    expect(r.data.value[2]?.reportDate).toBeUndefined();
+    expect(r.data.value.filings[0]).toMatchObject({ form: '10-K', filingDate: '2026-11-01', accessionNumber: '0000320193-26-000101' });
+    expect(r.data.value.filings[0]?.url).toBe('https://www.sec.gov/Archives/edgar/data/320193/000032019326000101/exmp-20260927.htm');
+    expect(r.data.value.filings[2]?.reportDate).toBeUndefined();
   });
 
   it('source-specific rate limit honored: never more than 10 requests per second', async () => {

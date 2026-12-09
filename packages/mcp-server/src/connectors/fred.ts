@@ -1,7 +1,8 @@
 import { fail, ok, type ToolResult } from '../core/errors.js';
 import type { Sourced } from '../core/provenance.js';
 import type { Clock, Connector, ConnectorContext } from './base.js';
-import { SourceClient, finishSeries, inferFrequency, invalid, isRecord, provenanceFor, safeId, type Series } from './series.js';
+import { wrapUntrusted } from '../core/untrusted.js';
+import { PERIOD, SourceClient, finishSeries, inferFrequency, invalid, isRecord, provenanceFor, safeId, type Series } from './series.js';
 
 export interface FredQuery {
   seriesId: string;
@@ -28,7 +29,11 @@ export function fred(o: { clock?: Clock; apiKey?: string; cacheTtlMs?: number } 
         {
           url,
           secrets: [o.apiKey, encodeURIComponent(o.apiKey)],
-          errorInBody: (b) => (isRecord(b) && 'error_message' in b ? String(b.error_message) : null),
+          // FRED's own error wording is external text; report a validated code only (design §7).
+          errorInBody: (b) =>
+            isRecord(b) && 'error_message' in b
+              ? `rejected the request${typeof b.error_code === 'number' && Number.isInteger(b.error_code) ? ` (error ${b.error_code})` : ''}; the series may not exist`
+              : null,
         },
         ctx,
       );
@@ -40,7 +45,7 @@ export function fred(o: { clock?: Clock; apiKey?: string; cacheTtlMs?: number } 
       const points: { date: string; value: number }[] = [];
       let missing = 0;
       for (const row of body.observations) {
-        if (!isRecord(row) || typeof row.date !== 'string') continue;
+        if (!isRecord(row) || typeof row.date !== 'string' || !PERIOD.test(row.date)) continue;
         const v = typeof row.value === 'string' && row.value !== '.' ? Number(row.value) : Number.NaN;
         if (Number.isFinite(v)) points.push({ date: row.date, value: v });
         else missing++;
@@ -50,15 +55,14 @@ export function fred(o: { clock?: Clock; apiKey?: string; cacheTtlMs?: number } 
       const series = finishSeries(
         {
           id: q.seriesId,
-          title: q.seriesId,
-          unit: typeof body.units === 'string' ? body.units : '',
+          ...(typeof body.units === 'string' && body.units.trim() ? { unit: wrapUntrusted(body.units, 'FRED units') } : {}),
           frequency: inferFrequency(points.map((p) => p.date)),
           points,
           notes: missing ? [`${missing} missing observations (".") were left out`] : [],
         },
         now,
       );
-      const asOf = typeof body.realtime_end === 'string' ? body.realtime_end : undefined;
+      const asOf = typeof body.realtime_end === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.realtime_end) ? body.realtime_end : undefined;
       return ok(provenanceFor(series, 'FRED, Federal Reserve Bank of St. Louis', publicUrl, now, asOf));
     },
   };
