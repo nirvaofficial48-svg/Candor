@@ -38,7 +38,7 @@ export interface Connector<Q, R> {
 export type Tier = 'local' | 'paid';
 
 /** Paid tier needs audited terms that allow commercial use; local (the user's own machine) allows any source. */
-export function connectorEnabled<Q, R>(c: Connector<Q, R>, tier: Tier): boolean {
+export function connectorEnabled(c: Pick<Connector<never, unknown>, 'termsAudited' | 'commercialUseAllowed'>, tier: Tier): boolean {
   return tier === 'local' || (c.termsAudited && c.commercialUseAllowed === true);
 }
 

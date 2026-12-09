@@ -1,0 +1,16 @@
+{
+ "cik": "320193",
+ "entityType": "operating",
+ "name": "Example Registrant Inc.",
+ "tickers": ["EXMP"],
+ "filings": {
+  "recent": {
+   "accessionNumber": ["0000320193-26-000101", "0000320193-26-000077", "0000320193-26-000050"],
+   "filingDate": ["2026-11-01", "2026-08-02", "2026-05-03"],
+   "reportDate": ["2026-09-27", "2026-06-28", ""],
+   "form": ["10-K", "10-Q", "8-K"],
+   "primaryDocument": ["exmp-20260927.htm", "exmp-20260628.htm", "exmp-8k.htm"]
+  },
+  "files": []
+ }
+}

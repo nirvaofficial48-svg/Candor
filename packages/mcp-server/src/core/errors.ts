@@ -13,6 +13,7 @@ export const TOOL_ERROR_CODES = [
   'RATE_LIMITED',
   'TIMEOUT',
   'TERMS_NOT_AUDITED',
+  'NOT_CONFIGURED',
   'INTERNAL',
 ] as const;
 export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number];

@@ -1,0 +1,15 @@
+{
+ "status": "REQUEST_SUCCEEDED",
+ "responseTime": 20,
+ "message": [
+  "Invalid Series for Series NOTASERIES"
+ ],
+ "Results": {
+  "series": [
+   {
+    "seriesID": "NOTASERIES",
+    "data": []
+   }
+  ]
+ }
+}
