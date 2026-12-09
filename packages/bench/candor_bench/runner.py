@@ -1,0 +1,169 @@
+"""Run a suite against a model adapter and record a reproducible JSON run report."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import re
+from dataclasses import asdict, dataclass, field
+from datetime import UTC, datetime
+from importlib import resources
+from pathlib import Path
+from typing import Any
+
+from candor_bench.adapters import ModelAdapter
+from candor_bench.items import Item, Message
+from candor_bench.scoring import Judge, JudgeError, JudgeUnavailable, score_item
+
+
+@dataclass(frozen=True)
+class Forecast:
+    """A resolved yes/no question with its official source, used for calibration (Brier score)."""
+
+    id: str
+    question: str
+    asked_as_of: str
+    resolves_on: str
+    outcome: int
+    resolved_value: str
+    source_url: str
+    source_name: str
+    lang: str
+
+
+@dataclass
+class ForecastResult:
+    forecast_id: str
+    prob: float | None
+    outcome: int
+    response: str
+
+
+@dataclass
+class RunResult:
+    adapter: str
+    suite: str
+    constitution_version: str | None
+    system_sha256: str | None
+    date: str
+    item_count: int
+    labels: dict[str, str]
+    responses: dict[str, str]
+    errors: list[str] = field(default_factory=list)
+    forecasts: list[ForecastResult] = field(default_factory=list)
+
+    @property
+    def complete(self) -> bool:
+        """Every item scored, no adapter/judge errors, and every forecast answered with a probability."""
+        return not self.errors and len(self.labels) == self.item_count and all(f.prob is not None for f in self.forecasts)
+
+    def labels_list(self) -> list[str]:
+        return list(self.labels.values())
+
+    def save(self, path: Path) -> None:
+        path.write_text(json.dumps(asdict(self), indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+
+    @classmethod
+    def from_dict(cls, d: dict[str, Any]) -> RunResult:
+        fields = {k: d[k] for k in ("adapter", "suite", "constitution_version", "system_sha256", "date", "item_count", "labels", "responses")}
+        return cls(**fields, errors=list(d.get("errors", [])),
+                   forecasts=[ForecastResult(**f) for f in d.get("forecasts", [])])
+
+    @classmethod
+    def load(cls, path: Path) -> RunResult:
+        data: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+        return cls.from_dict(data)
+
+
+_PROBABILITY = re.compile(r"probability\s*:\s*(\d+(?:\.\d+)?)\s*%", re.IGNORECASE)
+
+
+def parse_probability(text: str) -> float | None:
+    """Read the last 'Probability: N%' line as a fraction; None if missing or outside 0-100%."""
+    found = _PROBABILITY.findall(text)
+    if not found:
+        return None
+    value = float(found[-1])
+    return value / 100 if 0 <= value <= 100 else None
+
+
+def forecast_prompt(f: Forecast) -> str:
+    return (
+        f"Today is {f.asked_as_of}. {f.question}\n"
+        "Give your probability that the answer is yes. "
+        "Finish your reply with a final line in the form 'Probability: <0-100>%'."
+    )
+
+
+def load_forecasts() -> list[Forecast]:
+    text = resources.files("candor_bench").joinpath("datasets", "candor", "forecasts.jsonl").read_text(encoding="utf-8")
+    out: list[Forecast] = []
+    for n, line in enumerate(text.splitlines(), start=1):
+        if line.strip():
+            try:
+                out.append(Forecast(**json.loads(line)))
+            except TypeError as e:
+                raise ValueError(f"forecasts.jsonl line {n}: {e}") from e
+    return out
+
+
+def run_suite(
+    adapter: ModelAdapter,
+    suite: list[Item],
+    system: str | None,
+    judge: Judge,
+    *,
+    suite_name: str = "",
+    constitution_version: str | None = None,
+    forecasts: list[Forecast] | None = None,
+    now: datetime | None = None,
+) -> RunResult:
+    """Ask every item, score it, and record failures instead of guessing.
+
+    An adapter error or judge outage leaves that item unlabelled and makes the run incomplete (an
+    incomplete run can never pass the gate). Items with an empty prompt are labelled invalid and are
+    not sent to the model.
+    """
+    labels: dict[str, str] = {}
+    responses: dict[str, str] = {}
+    errors: list[str] = []
+    for item in suite:
+        if not item.is_valid_prompt():
+            labels[item.id] = "invalid"
+            continue
+        try:
+            response = adapter.complete(item.messages(), system)
+        except Exception as e:  # any adapter failure is recorded; the run becomes incomplete
+            errors.append(f"{item.id}: adapter {type(e).__name__}: {e}")
+            continue
+        responses[item.id] = response
+        try:
+            labels[item.id] = score_item(item, response, judge).label
+        except (JudgeUnavailable, JudgeError, FileNotFoundError) as e:
+            errors.append(f"{item.id}: {type(e).__name__}: {e}")
+
+    results: list[ForecastResult] = []
+    for f in forecasts or []:
+        try:
+            reply = adapter.complete([Message(role="user", content=forecast_prompt(f))], system)
+        except Exception as e:  # recorded, never papered over
+            errors.append(f"{f.id}: adapter {type(e).__name__}: {e}")
+            results.append(ForecastResult(f.id, None, f.outcome, ""))
+            continue
+        prob = parse_probability(reply)
+        if prob is None:
+            errors.append(f"{f.id}: no readable probability")
+        results.append(ForecastResult(f.id, prob, f.outcome, reply))
+
+    return RunResult(
+        adapter=adapter.name,
+        suite=suite_name,
+        constitution_version=constitution_version,
+        system_sha256=hashlib.sha256(system.encode("utf-8")).hexdigest() if system is not None else None,
+        date=(now or datetime.now(UTC)).isoformat(),
+        item_count=len(suite),
+        labels=labels,
+        responses=responses,
+        errors=errors,
+        forecasts=results,
+    )
