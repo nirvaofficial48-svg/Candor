@@ -238,4 +238,8 @@ def adapter_from_spec(spec: str) -> ModelAdapter:
         from candor_bench.agy import AgyAdapter  # local import: agy imports this module
 
         return AgyAdapter(rest)
+    if kind == "codex":
+        from candor_bench.codex import CodexAdapter  # local import: codex imports this module
+
+        return CodexAdapter(rest)
     raise AdapterError(f"unknown adapter spec {spec!r}")

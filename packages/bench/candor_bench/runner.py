@@ -145,10 +145,17 @@ def _ask(adapter: ModelAdapter, item: Item, system: str | None) -> str:
         return adapter.complete(item.messages(), system)
     convo: list[Message] = []
     reply = ""
-    for turn in item.messages():
-        convo.append(turn)
-        reply = adapter.complete(list(convo), system)
-        convo.append(Message(role="assistant", content=reply))
+    flag = hasattr(adapter, "keep_session")
+    if flag:
+        setattr(adapter, "keep_session", True)  # CLI agents must save sessions they will resume
+    try:
+        for turn in item.messages():
+            convo.append(turn)
+            reply = adapter.complete(list(convo), system)
+            convo.append(Message(role="assistant", content=reply))
+    finally:
+        if flag:
+            setattr(adapter, "keep_session", False)
     return reply
 
 
