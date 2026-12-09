@@ -59,7 +59,7 @@ const specSchema = z.object({
 });
 
 const FRONT_MATTER = /^---\n([\s\S]*?)\n?---\n/;
-const PRINCIPLE_LINE = /^\d+\.\s+\[([^\]]*)\]\s*(.*)$/;
+const PRINCIPLE_LINE = /^(\d+)\.\s+\[([^\]]*)\]\s*(.*)$/;
 const CHECKLIST_LINE = /^-\s+(.*)$/;
 
 const HEADING_LINE = /^#{1,6}\s/;
@@ -91,6 +91,7 @@ function parseFrontMatter(src: string, issues: string[]): { fields: Record<strin
       issues.push(`core.md front-matter: cannot parse line "${line}"`);
       continue;
     }
+    if (Object.hasOwn(fields, kv[1])) issues.push(`core.md front-matter: duplicate front-matter key "${kv[1]}"`);
     fields[kv[1]] = (kv[2] ?? '').trim();
   }
   return { fields, body: src.slice(m[0].length) };
@@ -99,10 +100,12 @@ function parseFrontMatter(src: string, issues: string[]): { fields: Record<strin
 function parseCore(src: string, issues: string[]): { version: string | undefined; core: Principle[] } {
   const { fields, body } = parseFrontMatter(src, issues);
   const firstLine = src.slice(0, src.length - body.length).split('\n').length;
-  const core = matchLines(body, PRINCIPLE_LINE, 'core.md', firstLine, issues).map((m) => ({
-    id: m[1] ?? '',
-    text: m[2] ?? '',
-  }));
+  const core = matchLines(body, PRINCIPLE_LINE, 'core.md', firstLine, issues).map((m, i) => {
+    const id = m[2] ?? '';
+    const n = Number(m[1]);
+    if (n !== i + 1) issues.push(`core.md: principle "${id}" is numbered ${n}, expected ${i + 1}`);
+    return { id, text: m[3] ?? '' };
+  });
   return { version: fields['version'], core };
 }
 
@@ -115,7 +118,15 @@ function readRequired(path: string, issues: string[]): string | undefined {
     issues.push(`missing file ${path}`);
     return undefined;
   }
-  return readFileSync(path, 'utf8');
+  // Normalise a Windows checkout (CRLF, BOM) so it parses exactly like LF.
+  return readFileSync(path, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n/g, '\n');
+}
+
+/** Validate a ConstitutionSpec built by any means (not only parseSpec). Returns every issue; empty means valid. */
+export function validateSpec(spec: ConstitutionSpec): string[] {
+  const result = specSchema.safeParse(spec);
+  if (result.success) return [];
+  return result.error.issues.map((issue) => `${issue.path.length ? issue.path.join('.') : '(root)'}: ${issue.message}`);
 }
 
 /**

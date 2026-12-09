@@ -1,4 +1,5 @@
-import { MODES, estimateTokens, type ConstitutionSpec, type Mode } from './parse.js';
+import { z } from 'zod';
+import { MODES, estimateTokens, validateSpec, type ConstitutionSpec, type Mode } from './parse.js';
 import type { TargetRenderer } from './render.js';
 import { agentsMd } from './targets/agentsMd.js';
 import { claudeMd } from './targets/claudeMd.js';
@@ -45,6 +46,11 @@ export class CompileError extends Error {
   }
 }
 
+const limitSchema = z.object({
+  maxChars: z.number().int().positive().optional(),
+  verifiedOn: z.iso.date().optional(),
+});
+
 const RENDERERS: Record<Target, TargetRenderer> = {
   'claude-md': claudeMd,
   'agents-md': agentsMd,
@@ -80,6 +86,18 @@ export function compile(
     throw new CompileError(`unknown mode "${String(mode)}"; expected one of: ${MODES.join(', ')}`);
   }
 
+  const specIssues = validateSpec(spec);
+  if (specIssues.length > 0) {
+    throw new CompileError(`invalid constitution spec:\n- ${specIssues.join('\n- ')}`);
+  }
+
+  const parsedLimit = limitSchema.safeParse(limits[target]);
+  if (!parsedLimit.success) {
+    const why = parsedLimit.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+    throw new CompileError(`${target}: invalid platform limit (${why})`);
+  }
+  const limit = parsedLimit.data;
+
   const renderer = RENDERERS[target];
   const content = renderer.render({
     version: spec.version,
@@ -89,7 +107,6 @@ export function compile(
   });
 
   const limitsChecked: string[] = [];
-  const limit = limits[target];
   if (limit.maxChars !== undefined) {
     if (!limit.verifiedOn) {
       throw new CompileError(

@@ -85,6 +85,26 @@ describe('parseSpec', () => {
     expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/modes\/startup\.md line \d+: unrecognized line "\* Unit/);
   });
 
+  it('rejects a duplicate front-matter key instead of letting the last one win', () => {
+    const dir = specCopy();
+    edit(dir, 'core.md', (s) => s.replace(/^(version:.*\n)/m, '$1version: 9.9.9\n'));
+    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/duplicate front-matter key "version"/);
+  });
+
+  it('rejects a principle whose number does not match its position', () => {
+    const dir = specCopy();
+    edit(dir, 'core.md', (s) => s.replace(/^1\. \[verdict-first\]/m, '7. [verdict-first]'));
+    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/principle "verdict-first" is numbered 7, expected 1/);
+  });
+
+  it('parses CRLF line endings and a BOM the same as LF', () => {
+    const dir = specCopy();
+    for (const f of ['core.md', 'modes/personal.md', 'modes/startup.md', 'modes/research.md']) {
+      edit(dir, f, (s) => `\uFEFF${s.replace(/\n/g, '\r\n')}`);
+    }
+    expect(parseSpec(dir)).toEqual(parseSpec(SPEC_DIR));
+  });
+
   it('rejects a whitespace-only principle', () => {
     const dir = specCopy();
     edit(dir, 'core.md', (s) => s.replace(/^(1\. \[verdict-first\]).*$/m, '$1   '));

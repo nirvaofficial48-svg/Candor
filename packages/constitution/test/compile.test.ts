@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { CompileError, PLATFORM_LIMITS, TARGETS, compile, type Target } from '../src/compile.js';
@@ -8,6 +8,9 @@ const SPEC_DIR = join(import.meta.dirname, '..', 'spec');
 const GOLDEN_DIR = join(import.meta.dirname, 'golden');
 // Goldens are written only by `pnpm golden:update` (sets this variable); a normal run never creates or changes them.
 const UPDATE = process.env['CANDOR_UPDATE_GOLDENS'] === '1';
+if (UPDATE && process.env['CI']) {
+  throw new Error('refusing to update goldens in CI: goldens change only via a reviewed local `pnpm golden:update`');
+}
 
 const spec = parseSpec(SPEC_DIR);
 const MODE_CASES: (Mode | undefined)[] = [undefined, ...MODES];
@@ -45,10 +48,42 @@ describe('compile', () => {
     }
   });
 
-  it('includes the mode checklist only for the requested mode', () => {
-    const { content } = compile(spec, 'claude-md', 'startup');
-    for (const item of spec.modes.startup) expect(content).toContain(item);
-    for (const item of spec.modes.research) expect(content).not.toContain(item);
+  it('every target carries every principle text and exactly the requested mode checklist', () => {
+    for (const [target, mode] of CASES) {
+      const { content } = compile(spec, target, mode);
+      const where = `${target}/${mode ?? 'core'}`;
+      for (const p of spec.core) expect(content, `${where} lacks text of ${p.id}`).toContain(p.text);
+      for (const m of MODES) {
+        for (const item of spec.modes[m]) {
+          if (m === mode) expect(content, `${where} lacks ${m} item`).toContain(item);
+          else expect(content, `${where} leaks ${m} item`).not.toContain(item);
+        }
+      }
+    }
+  });
+
+  it('golden directory holds exactly one file per target x mode', () => {
+    const expected = CASES.map(([t, m]) => `${t}.${m ?? 'core'}.txt`).sort();
+    expect(readdirSync(GOLDEN_DIR).sort()).toEqual(expected);
+  });
+
+  it('rejects a limit whose maxChars is not a positive integer', () => {
+    for (const maxChars of [Number.NaN, 0, -5, 1.5]) {
+      const limits = { ...PLATFORM_LIMITS, gem: { maxChars, verifiedOn: '2026-12-09' } };
+      expect(errorOf(() => compile(spec, 'gem', undefined, limits)).message).toMatch(/gem: invalid platform limit/);
+    }
+  });
+
+  it('rejects a limit whose verifiedOn is not an ISO date', () => {
+    const limits = { ...PLATFORM_LIMITS, gem: { maxChars: 100_000, verifiedOn: 'yes' } };
+    expect(errorOf(() => compile(spec, 'gem', undefined, limits)).message).toMatch(/gem: invalid platform limit/);
+  });
+
+  it('refuses to compile a spec that fails validation', () => {
+    const bad = structuredClone(spec);
+    bad.core[0] = { id: 'verdict-first', text: '   ' };
+    expect(errorOf(() => compile(bad, 'claude-md')).message).toMatch(/invalid constitution spec/);
+    expect(errorOf(() => compile({ ...spec, core: [] }, 'claude-md')).message).toMatch(/exactly 10/);
   });
 
   it('custom-instructions artifact throws when it exceeds maxChars', () => {
