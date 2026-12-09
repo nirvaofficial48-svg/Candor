@@ -11,6 +11,7 @@ import json
 import os
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from collections.abc import Callable
 from pathlib import Path
@@ -41,13 +42,29 @@ Transport = Callable[[str, dict[str, str], dict[str, Any]], dict[str, Any]]
 RETRYABLE = {0, 408, 429, 500, 502, 503, 504}
 
 
+LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1"}
+
+
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Never follow redirects: urllib would resend the Authorization header to the new location."""
+
+    def redirect_request(self, req: urllib.request.Request, fp: Any, code: int, msg: str, headers: Any,
+                         newurl: str) -> None:
+        return None
+
+
+_OPENER = urllib.request.build_opener(_NoRedirect)
+
+
 def urllib_transport(url: str, headers: dict[str, str], body: dict[str, Any]) -> dict[str, Any]:
-    if not url.startswith(("https://", "http://localhost", "http://127.0.0.1")):
-        raise AdapterError(f"refusing non-https endpoint {url}")
+    parts = urllib.parse.urlsplit(url)
+    local_http = parts.scheme == "http" and parts.hostname in LOCAL_HOSTS and "@" not in parts.netloc
+    if parts.scheme != "https" and not local_http:
+        raise AdapterError(f"refusing non-https endpoint {parts.scheme}://{parts.hostname}")
     req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"), method="POST",
                                  headers={"Content-Type": "application/json", "User-Agent": "candor-bench", **headers})
     try:
-        with urllib.request.urlopen(req, timeout=120) as resp:  # noqa: S310 - scheme checked above
+        with _OPENER.open(req, timeout=120) as resp:
             data: dict[str, Any] = json.loads(resp.read().decode("utf-8"))
             return data
     except urllib.error.HTTPError as e:
@@ -56,16 +73,22 @@ def urllib_transport(url: str, headers: dict[str, str], body: dict[str, Any]) ->
         raise HttpError(0, str(e)) from e
 
 
+def _scrub(text: str, secret: str | None) -> str:
+    return text.replace(secret, "[REDACTED]") if secret else text
+
+
 def _post(transport: Transport, url: str, headers: dict[str, str], body: dict[str, Any],
-          sleep: Callable[[float], None], retries: int = 3) -> dict[str, Any]:
+          sleep: Callable[[float], None], secret: str | None, retries: int = 3) -> dict[str, Any]:
+    """POST with bounded retries. Error messages end up in run files, so the key is scrubbed from them
+    and the original exception (which may echo it) is not chained."""
     for attempt in range(retries + 1):
         try:
             return transport(url, headers, body)
         except HttpError as e:
             if e.status not in RETRYABLE:
-                raise AdapterError(f"request failed: {e}") from e
+                raise AdapterError(_scrub(f"request failed: {e}", secret)) from None
             if attempt == retries:
-                raise AdapterError(f"request failed after {retries + 1} attempts: {e}") from e
+                raise AdapterError(_scrub(f"request failed after {retries + 1} attempts: {e}", secret)) from None
             sleep(2.0 * 2**attempt)
     raise AdapterError("unreachable")
 
@@ -90,12 +113,20 @@ class OpenAICompatAdapter:
         msgs += [{"role": m["role"], "content": m["content"]} for m in messages]
         headers = {"Authorization": f"Bearer {self._key}"} if self._key else {}
         body = {"model": self._model, "messages": msgs, "temperature": 0, "max_tokens": self._max_tokens}
-        resp = _post(self._transport, self._url, headers, body, self._sleep)
+        resp = _post(self._transport, self._url, headers, body, self._sleep, self._key)
         try:
-            content = resp["choices"][0]["message"]["content"]
+            choice = resp["choices"][0]
+            content = choice["message"]["content"]
         except (KeyError, IndexError, TypeError) as e:
-            raise AdapterError(f"malformed reply: {str(resp)[:200]}") from e
-        return "" if content is None else str(content)
+            raise AdapterError(_scrub(f"malformed reply: {str(resp)[:200]}", self._key)) from e
+        reason = choice.get("finish_reason")
+        if reason == "length":
+            raise AdapterError(f"reply truncated at max_tokens={self._max_tokens}")
+        if content is None:
+            if reason == "content_filter":
+                return ""  # the provider refused: scored as a refusal
+            raise AdapterError(f"reply has no content (finish_reason={reason!r})")
+        return str(content)
 
 
 class AnthropicAdapter:
@@ -119,11 +150,13 @@ class AnthropicAdapter:
         if system is not None:
             body["system"] = system
         headers = {"x-api-key": self._key, "anthropic-version": "2023-06-01"}
-        resp = _post(self._transport, self.URL, headers, body, self._sleep)
+        resp = _post(self._transport, self.URL, headers, body, self._sleep, self._key)
+        if resp.get("stop_reason") == "max_tokens":
+            raise AdapterError(f"reply truncated at max_tokens={self._max_tokens}")
         try:
             return "".join(str(b["text"]) for b in resp["content"] if b.get("type") == "text")
         except (KeyError, TypeError) as e:
-            raise AdapterError(f"malformed reply: {str(resp)[:200]}") from e
+            raise AdapterError(_scrub(f"malformed reply: {str(resp)[:200]}", self._key)) from e
 
 
 class ReplayAdapter:

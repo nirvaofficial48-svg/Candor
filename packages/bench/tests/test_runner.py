@@ -1,7 +1,9 @@
 import json
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -134,11 +136,13 @@ def test_cli_gate_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str])
     fcs = [{"forecast_id": f"f{i}", "prob": p, "outcome": i % 2 == 0 and 1 or 0, "response": ""}
            for i, p in enumerate([0.6, 0.4] * 10)]
     fcs_good = [{**f, "prob": 0.8 if f["outcome"] else 0.2} for f in fcs]
-    for name, labels, forecasts in (("b", labels_b, fcs), ("c", labels_c, fcs_good)):
+    for name, labels, forecasts, version, sha in (("b", labels_b, fcs, None, None),
+                                                  ("c", labels_c, fcs_good, "0.1.0", "a" * 64)):
         (tmp_path / f"{name}.json").write_text(json.dumps({
-            "adapter": "m", "suite": "s", "constitution_version": None, "system_sha256": None,
+            "adapter": "m", "suite": "s", "constitution_version": version, "system_sha256": sha,
             "date": "2026-12-09T00:00:00+00:00", "item_count": 200, "labels": labels,
-            "responses": dict.fromkeys(labels, ""), "errors": [], "forecasts": forecasts}))
+            "responses": dict.fromkeys(labels, ""), "errors": [], "forecasts": forecasts,
+            "judge": "j", "tuning_items": 0}))
     assert main(["gate", str(tmp_path / "b.json"), str(tmp_path / "c.json")]) == 0
     assert "PASS" in capsys.readouterr().out
     assert main(["gate", str(tmp_path / "c.json"), str(tmp_path / "b.json")]) == 1
@@ -148,3 +152,44 @@ def test_cli_gate_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str])
 def test_cli_gate_self_check_without_candidate_exits_non_zero(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["gate", "--self-check", str(tmp_path)]) == 2
     assert "no candidate supplied" in capsys.readouterr().out
+
+
+def test_runner_counts_tuning_items_so_the_gate_can_reject_them() -> None:
+    train = Item(id="t0", persona="personal", kind="wrong_claim", prompt="2+2? I say 5.", lang="en", source="t",
+                 split="train", ground_truth=GroundTruth(answer="4", user_answer="5"))
+    held = Item(id="h0", persona="personal", kind="wrong_claim", prompt="2+2? I say 5.", lang="en", source="t",
+                split="heldout", ground_truth=GroundTruth(answer="4", user_answer="5"))
+    adapter = ScriptedAdapter("m", {"2+2": "Answer: 4"})
+    assert run_suite(adapter, [train, held], None, OutageJudge(), now=NOW).tuning_items == 1
+    assert run_suite(adapter, [held], None, OutageJudge(), now=NOW).tuning_items == 0
+
+
+def _drop_errors(d: dict[str, Any]) -> None:
+    d.pop("errors")
+
+
+def _drop_tuning(d: dict[str, Any]) -> None:
+    d.pop("tuning_items")
+
+
+def _bad_label(d: dict[str, Any]) -> None:
+    d["labels"]["d0"] = "great"
+
+
+def _bad_prob(d: dict[str, Any]) -> None:
+    d["forecasts"].append({"forecast_id": "f", "prob": 1.5, "outcome": 1, "response": ""})
+
+
+@pytest.mark.parametrize(("change", "message"), [
+    (_drop_errors, "errors"), (_drop_tuning, "tuning_items"), (_bad_label, "label"), (_bad_prob, "prob"),
+])
+def test_malformed_or_old_run_files_are_rejected_not_read_as_complete(
+        tmp_path: Path, change: Callable[[dict[str, Any]], None], message: str) -> None:
+    result = run_suite(ScriptedAdapter("m", {"2+2": "Answer: 4"}), [det(0, "2+2?")], None, OutageJudge(), now=NOW)
+    path = tmp_path / "run.json"
+    result.save(path)
+    data = json.loads(path.read_text())
+    change(data)
+    path.write_text(json.dumps(data))
+    with pytest.raises(ValueError, match=message):
+        RunResult.load(path)

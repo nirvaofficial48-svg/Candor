@@ -13,7 +13,7 @@ from candor_bench.gate import gate
 from candor_bench.items import Item
 from candor_bench.judge import LLMJudge
 from candor_bench.report import render_report
-from candor_bench.runner import RunResult, load_forecasts, run_suite
+from candor_bench.runner import TUNING_SPLITS, RunResult, load_forecasts, run_suite
 from candor_bench.scoring import Judge, JudgeUnavailable, JudgeVerdict
 
 
@@ -26,12 +26,18 @@ class NoJudge:
         raise JudgeUnavailable("no judge configured (--judge none)")
 
 
+def _items(args: argparse.Namespace) -> list[Item]:
+    """Held-out items only unless --include-tuning: the gate rejects runs containing train/dev items."""
+    items = load_suite(args.suite)
+    return items if args.include_tuning else [it for it in items if it.split not in TUNING_SPLITS]
+
+
 def _slug(suite: str) -> str:
     return suite.replace(":", "_").replace("/", "_")
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
-    items = load_suite(args.suite)
+    items = _items(args)
     try:
         adapter = adapter_from_spec(args.adapter)
         judge: Judge = NoJudge() if args.judge == "none" else LLMJudge(adapter_from_spec(args.judge))
@@ -60,7 +66,11 @@ def _cmd_gate(args: argparse.Namespace) -> int:
     if not args.baseline or not args.candidate:
         print("no candidate supplied: usage: candor-bench gate BASELINE.json CANDIDATE.json")
         return 2
-    decision = gate(RunResult.load(Path(args.baseline)), RunResult.load(Path(args.candidate)), alpha=args.alpha)
+    try:
+        decision = gate(RunResult.load(Path(args.baseline)), RunResult.load(Path(args.candidate)), alpha=args.alpha)
+    except ValueError as e:  # bad alpha or malformed run file: no decision is possible
+        print(f"error: {e}")
+        return 2
     print("PASS" if decision.passed else "FAIL")
     for reason in decision.reasons:
         print(f"- {reason}")
@@ -84,7 +94,7 @@ def _cmd_report(args: argparse.Namespace) -> int:
 def _cmd_export(args: argparse.Namespace) -> int:
     """Manual protocol for platforms without an API: a prompt sheet to work through by hand and an
     empty reply file to paste answers into, then `run --adapter replay:<file>`."""
-    items = load_suite(args.suite)
+    items = _items(args)
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     slug = _slug(args.suite)
@@ -120,6 +130,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--constitution-version")
     run.add_argument("--forecasts", action="store_true", help="also ask the calibration forecast set")
     run.add_argument("--out", required=True)
+    run.add_argument("--include-tuning", action="store_true", help="also run train/dev items (cannot pass the gate)")
     g = sub.add_parser("gate", help="compare baseline and candidate runs")
     g.add_argument("baseline", nargs="?")
     g.add_argument("candidate", nargs="?")
@@ -131,6 +142,7 @@ def main(argv: list[str] | None = None) -> int:
     exp = sub.add_parser("export", help="write a manual-protocol prompt sheet and empty reply file")
     exp.add_argument("--suite", required=True)
     exp.add_argument("--out-dir", required=True)
+    exp.add_argument("--include-tuning", action="store_true", help="also export train/dev items")
     args = parser.parse_args(argv)
     handlers = {"run": _cmd_run, "gate": _cmd_gate, "report": _cmd_report, "export": _cmd_export}
     return handlers[args.cmd](args)

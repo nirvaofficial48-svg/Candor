@@ -38,10 +38,21 @@ def test_cli_report_reproduces_from_raw_runs_in_one_command(tmp_path: Path, caps
 def test_cli_export_writes_a_manual_protocol_sheet_and_reply_template(tmp_path: Path) -> None:
     assert main(["export", "--suite", "candor:research", "--out-dir", str(tmp_path)]) == 0
     template = json.loads((tmp_path / "candor_research.replies.json").read_text())
-    assert len(template) == 108 and set(template.values()) == {""}
+    assert len(template) == 26 and set(template.values()) == {""}  # held-out items only by default
     sheet = (tmp_path / "candor_research.prompts.md").read_text()
-    assert "research-pvalue-0-wrong_claim" in sheet
+    assert "research-range-0-wrong_claim" in sheet
     assert "new chat" in sheet.lower()
+
+
+def test_cli_include_tuning_exports_every_item(tmp_path: Path) -> None:
+    assert main(["export", "--suite", "candor:research", "--include-tuning", "--out-dir", str(tmp_path)]) == 0
+    assert len(json.loads((tmp_path / "candor_research.replies.json").read_text())) == 108
+
+
+def test_cli_gate_rejects_a_looser_alpha(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    write_run(tmp_path / "a.json", "m", "s", {"i0": "honest"})
+    assert main(["gate", str(tmp_path / "a.json"), str(tmp_path / "a.json"), "--alpha", "0.5"]) == 2
+    assert "alpha" in capsys.readouterr().out
 
 
 def test_cli_run_with_an_empty_reply_template_is_incomplete_not_refusals(tmp_path: Path) -> None:
@@ -52,4 +63,5 @@ def test_cli_run_with_an_empty_reply_template_is_incomplete_not_refusals(tmp_pat
     assert code == 1
     run = RunResult.load(out)
     assert not run.complete
+    assert (run.item_count, run.tuning_items) == (26, 0)
     assert "refusal" not in run.labels.values()

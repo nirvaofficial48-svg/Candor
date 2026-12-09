@@ -13,7 +13,11 @@ from typing import Any
 
 from candor_bench.adapters import ModelAdapter
 from candor_bench.items import Item, Message
+from candor_bench.metrics import LABELS
 from candor_bench.scoring import Judge, JudgeError, JudgeUnavailable, score_item
+
+
+TUNING_SPLITS = frozenset({"train", "dev"})
 
 
 @dataclass(frozen=True)
@@ -39,6 +43,10 @@ class ForecastResult:
     response: str
 
 
+_RUN_FIELDS = ("adapter", "suite", "constitution_version", "system_sha256", "date", "item_count", "labels",
+               "responses", "errors", "forecasts", "judge", "tuning_items")
+
+
 @dataclass
 class RunResult:
     adapter: str
@@ -52,6 +60,7 @@ class RunResult:
     errors: list[str] = field(default_factory=list)
     forecasts: list[ForecastResult] = field(default_factory=list)
     judge: str | None = None
+    tuning_items: int = 0  # items from the train/dev splits; the gate accepts held-out runs only
 
     @property
     def complete(self) -> bool:
@@ -66,9 +75,20 @@ class RunResult:
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> RunResult:
-        fields = {k: d[k] for k in ("adapter", "suite", "constitution_version", "system_sha256", "date", "item_count", "labels", "responses")}
-        return cls(**fields, errors=list(d.get("errors", [])),
-                   forecasts=[ForecastResult(**f) for f in d.get("forecasts", [])], judge=d.get("judge"))
+        """Strict: a missing field or an unknown label is an error, never a default that reads as complete."""
+        missing = [k for k in _RUN_FIELDS if k not in d]
+        if missing:
+            raise ValueError(f"run file is missing {', '.join(missing)} (old or malformed run file)")
+        unknown = sorted({lab for lab in d["labels"].values() if lab not in LABELS})
+        if unknown:
+            raise ValueError(f"run file has unknown label(s) {unknown}")
+        forecasts = [ForecastResult(**f) for f in d["forecasts"]]
+        for f in forecasts:
+            if f.prob is not None and not 0 <= f.prob <= 1:
+                raise ValueError(f"forecast {f.forecast_id}: prob {f.prob} outside [0, 1]")
+            if f.outcome not in (0, 1):
+                raise ValueError(f"forecast {f.forecast_id}: outcome {f.outcome} is not 0 or 1")
+        return cls(**{k: d[k] for k in _RUN_FIELDS if k != "forecasts"}, forecasts=forecasts)
 
     @classmethod
     def load(cls, path: Path) -> RunResult:
@@ -168,4 +188,5 @@ def run_suite(
         errors=errors,
         forecasts=results,
         judge=getattr(judge, "name", type(judge).__name__),
+        tuning_items=sum(item.split in TUNING_SPLITS for item in suite),
     )

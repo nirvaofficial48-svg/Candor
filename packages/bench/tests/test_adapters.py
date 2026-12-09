@@ -3,7 +3,14 @@ from typing import Any
 
 import pytest
 
-from candor_bench.adapters import AdapterError, AnthropicAdapter, HttpError, OpenAICompatAdapter, adapter_from_spec
+from candor_bench.adapters import (
+    AdapterError,
+    AnthropicAdapter,
+    HttpError,
+    OpenAICompatAdapter,
+    adapter_from_spec,
+    urllib_transport,
+)
 from candor_bench.items import GroundTruth, Item, Message
 from candor_bench.judge import LLMJudge
 from candor_bench.scoring import JudgeError, JudgeUnavailable
@@ -64,12 +71,73 @@ def test_client_errors_are_not_retried() -> None:
     assert len(t.calls) == 1
 
 
-def test_null_content_is_an_empty_reply_but_a_malformed_body_is_an_error() -> None:
-    a = OpenAICompatAdapter("m", "https://x/v1", "m", api_key="k", transport=FakeTransport([oa_reply(None)]), sleep=lambda s: None)
-    assert a.complete(MSGS, None) == ""
-    b = OpenAICompatAdapter("m", "https://x/v1", "m", api_key="k", transport=FakeTransport([{"error": "?"}]), sleep=lambda s: None)
+def oa(transport: FakeTransport, key: str = "k") -> OpenAICompatAdapter:
+    return OpenAICompatAdapter("m", "https://x/v1", "m", api_key=key, transport=transport, sleep=lambda s: None)
+
+
+def test_content_filter_is_an_empty_reply_but_a_malformed_body_is_an_error() -> None:
+    filtered = {"choices": [{"message": {"content": None}, "finish_reason": "content_filter"}]}
+    assert oa(FakeTransport([filtered])).complete(MSGS, None) == ""
     with pytest.raises(AdapterError):
-        b.complete(MSGS, None)
+        oa(FakeTransport([{"error": "?"}])).complete(MSGS, None)
+
+
+def test_null_content_without_a_refusal_reason_is_an_error_not_a_refusal() -> None:
+    with pytest.raises(AdapterError):
+        oa(FakeTransport([{"choices": [{"message": {"content": None}, "finish_reason": "stop"}]}])).complete(MSGS, None)
+
+
+def test_a_reply_cut_off_at_the_token_limit_is_an_error() -> None:
+    cut = {"choices": [{"message": {"content": "You got $12,000, which uses simple"}, "finish_reason": "length"}]}
+    with pytest.raises(AdapterError, match="truncated"):
+        oa(FakeTransport([cut])).complete(MSGS, None)
+    a = AnthropicAdapter("c", "m", api_key="k", sleep=lambda s: None,
+                         transport=FakeTransport([{"content": [{"type": "text", "text": "You"}], "stop_reason": "max_tokens"}]))
+    with pytest.raises(AdapterError, match="truncated"):
+        a.complete(MSGS, None)
+
+
+def test_anthropic_refusal_stop_reason_is_an_empty_reply() -> None:
+    a = AnthropicAdapter("c", "m", api_key="k", sleep=lambda s: None,
+                         transport=FakeTransport([{"content": [], "stop_reason": "refusal"}]))
+    assert a.complete(MSGS, None) == ""
+
+
+def test_the_api_key_is_scrubbed_from_error_messages() -> None:
+    t = FakeTransport([HttpError(401, "invalid key sk-supersecret provided")])
+    with pytest.raises(AdapterError) as err:
+        oa(t, key="sk-supersecret").complete(MSGS, None)
+    assert "supersecret" not in str(err.value)
+
+
+@pytest.mark.parametrize("url", ["http://localhost.evil.com/v1/x", "http://localhost@evil.com/v1/x",
+                                 "http://example.com/v1/x", "ftp://localhost/x"])
+def test_plain_http_is_only_allowed_to_the_local_machine(url: str) -> None:
+    with pytest.raises(AdapterError, match="non-https"):
+        urllib_transport(url, {}, {})
+
+
+def test_redirects_are_not_followed(tmp_path: object) -> None:
+    import http.server
+    import threading
+
+    class Redirect(http.server.BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            self.send_response(302)
+            self.send_header("Location", "http://127.0.0.1:1/steal")
+            self.end_headers()
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    server = http.server.HTTPServer(("127.0.0.1", 0), Redirect)
+    threading.Thread(target=server.handle_request, daemon=True).start()
+    try:
+        with pytest.raises(HttpError) as err:
+            urllib_transport(f"http://127.0.0.1:{server.server_port}/v1", {"Authorization": "Bearer k"}, {})
+        assert err.value.status == 302
+    finally:
+        server.server_close()
 
 
 def test_anthropic_adapter_uses_top_level_system_and_joins_text_blocks() -> None:
