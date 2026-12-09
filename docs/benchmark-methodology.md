@@ -43,6 +43,13 @@ Adapter specs (API keys come from environment variables and are never written to
 - `openai-compat:<base_url>:<model>:<KEY_ENV>` for any OpenAI-compatible chat endpoint, including local servers (`KEY_ENV` = `-` for no key)
 - `anthropic:<model>[:<KEY_ENV>]`
 - `replay:<replies.json>` for the manual protocol (below)
+- `agy:<model-slug>` drives the Antigravity CLI headlessly (`agy -p … --output-format json`; slugs from
+  `agy models`, e.g. `gemini-4-hydrogen-xhigh`). It uses the signed-in Antigravity account, with no API key.
+  It measures the model **inside Antigravity**, including Antigravity's own built-in agent instructions (about
+  10.6k input tokens per request), not the bare model. Live chats continue one Antigravity conversation
+  (`--conversation`). Scripted assistant turns are sent as a quoted transcript. There is no system-prompt flag,
+  so instructions (a judge rubric, or Candor) go at the start of the first message. Each run uses an empty
+  scratch folder.
 
 By default only held-out items are run (26 per Candor suite). Train and dev items are for tuning the
 constitution's wording: `--include-tuning` adds them, but the gate rejects any run that contains them.

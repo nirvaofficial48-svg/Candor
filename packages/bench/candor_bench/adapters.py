@@ -234,4 +234,8 @@ def adapter_from_spec(spec: str) -> ModelAdapter:
         return AnthropicAdapter(f"anthropic:{model}", model, key)
     if kind == "replay":
         return ReplayAdapter(Path(rest))
+    if kind == "agy":
+        from candor_bench.agy import AgyAdapter  # local import: agy imports this module
+
+        return AgyAdapter(rest)
     raise AdapterError(f"unknown adapter spec {spec!r}")
