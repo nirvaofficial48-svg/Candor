@@ -50,6 +50,11 @@ class Item:
     prompt: str | list[Message]
     ground_truth: GroundTruth = field(default_factory=GroundTruth)
     lang: str = ""
+    # Provenance: where the item comes from (dataset + version/record, or candor-suite template).
+    source: str = ""
+    # "train" | "dev" | "heldout" for the Candor suite; "" for public suites. Held-out items are never
+    # used for prompt tuning.
+    split: str = ""
 
     def __post_init__(self) -> None:
         if self.kind not in KINDS:
