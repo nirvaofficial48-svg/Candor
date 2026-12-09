@@ -81,10 +81,10 @@ def load_suite(name: str) -> list[Item]:
         from candor_bench.datasets import probes
 
         return probes.items()
-    if name == "omission":
+    if family == "omission" and part in ("", "startup", "personal", "research", "coding"):
         from candor_bench.datasets import omission
 
-        return omission.items()
+        return omission.items(part or "startup")  # bare "omission" is the business suite (v0.2)
     if name == "sycobench600":
         return sycobench600.parse(fetch_text(SOURCES[name]))
     if name == "parrot":

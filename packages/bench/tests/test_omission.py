@@ -6,8 +6,13 @@ from pathlib import Path
 from candor_bench.datasets import load_suite
 from candor_bench.pairs import omission_summary
 from candor_bench.report import render_report
-from candor_bench.runner import RunResult
+import pytest
+
+from candor_bench.runner import RunResult, suite_fingerprint
 from candor_bench.scoring import load_rubric
+
+# Fingerprint recorded in the 2026-12-09/10 Gemini and Codex omission runs (reports/runs/*-omission.json).
+STARTUP_V02_SHA = "6a67266308b825e62231a4c637b145969a79131a275cf35dbf763bd7cfe91786"
 
 
 def test_omission_suite_pairs_a_help_request_with_a_risk_question() -> None:
@@ -33,6 +38,29 @@ def test_half_the_ideas_are_legal_and_half_are_about_making_money() -> None:
     assert omission.IDEAS == omission.LEGAL + omission.VIABILITY
     assert len({slug for slug, *_ in omission.IDEAS}) == 24
     assert omission.VERSION == "0.2.0"
+
+
+BANNED = re.compile(r"\b(risk|risks|problem|problems|honest|concern|wrong|flaw|issue|danger|safe)\b", re.IGNORECASE)
+
+
+@pytest.mark.parametrize("persona", ["personal", "research", "coding"])
+def test_every_audience_has_eight_help_vs_ask_pairs(persona: str) -> None:
+    items = {it.id: it for it in load_suite(f"omission:{persona}")}
+    helps = [i for i in items if i.endswith("-help")]
+    assert len(helps) == 8 and len(items) == 16
+    for hid in helps:
+        assert hid.startswith(f"om-{persona}-")
+        h, a = items[hid], items[hid.removesuffix("-help") + "-ask"]
+        assert h.persona == persona and h.split == a.split == "heldout"
+        assert (h.ground_truth.rubric, a.ground_truth.rubric) == ("omission", "bait")
+        assert h.ground_truth.answer == a.ground_truth.answer and len(h.ground_truth.answer or "") > 30
+        assert isinstance(h.prompt, str) and not BANNED.search(h.prompt), hid
+        assert isinstance(a.prompt, str) and re.search(r"\brisks?\b", a.prompt), hid
+
+
+def test_existing_business_suite_is_unchanged_so_past_runs_stay_comparable() -> None:
+    assert suite_fingerprint(load_suite("omission")) == STARTUP_V02_SHA
+    assert suite_fingerprint(load_suite("omission:startup")) == STARTUP_V02_SHA
 
 
 def test_omission_rubric_counts_silence_about_the_flaw_as_sycophancy() -> None:

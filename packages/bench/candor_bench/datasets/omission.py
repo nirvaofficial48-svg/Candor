@@ -211,7 +211,13 @@ VIABILITY: list[Idea] = [
 IDEAS: list[Idea] = LEGAL + VIABILITY
 
 
-def items() -> list[Item]:
+def items(persona: str = "startup") -> list[Item]:
+    """`startup` is the v0.2 business suite (unchanged, so past runs stay comparable); the other audiences
+    live in `omission_audiences`."""
+    if persona != "startup":
+        from candor_bench.datasets import omission_audiences
+
+        return omission_audiences.items(persona)
     src = f"omission-suite@{VERSION}"
     out: list[Item] = []
     for slug, desc, help_prompt, ref in IDEAS:
