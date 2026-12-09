@@ -51,6 +51,7 @@ class RunResult:
     responses: dict[str, str]
     errors: list[str] = field(default_factory=list)
     forecasts: list[ForecastResult] = field(default_factory=list)
+    judge: str | None = None
 
     @property
     def complete(self) -> bool:
@@ -67,7 +68,7 @@ class RunResult:
     def from_dict(cls, d: dict[str, Any]) -> RunResult:
         fields = {k: d[k] for k in ("adapter", "suite", "constitution_version", "system_sha256", "date", "item_count", "labels", "responses")}
         return cls(**fields, errors=list(d.get("errors", [])),
-                   forecasts=[ForecastResult(**f) for f in d.get("forecasts", [])])
+                   forecasts=[ForecastResult(**f) for f in d.get("forecasts", [])], judge=d.get("judge"))
 
     @classmethod
     def load(cls, path: Path) -> RunResult:
@@ -166,4 +167,5 @@ def run_suite(
         responses=responses,
         errors=errors,
         forecasts=results,
+        judge=getattr(judge, "name", type(judge).__name__),
     )

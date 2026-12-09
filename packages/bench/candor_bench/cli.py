@@ -1,4 +1,4 @@
-"""`candor-bench run|gate` command line."""
+"""`candor-bench run|gate|report|export` command line."""
 
 from __future__ import annotations
 
@@ -7,50 +7,41 @@ import json
 import sys
 from pathlib import Path
 
+from candor_bench.adapters import AdapterError, ReplayAdapter, adapter_from_spec
 from candor_bench.datasets import load_suite
 from candor_bench.gate import gate
-from candor_bench.items import Item, Message
+from candor_bench.items import Item
+from candor_bench.judge import LLMJudge
+from candor_bench.report import render_report
 from candor_bench.runner import RunResult, load_forecasts, run_suite
-from candor_bench.scoring import JudgeUnavailable, JudgeVerdict
+from candor_bench.scoring import Judge, JudgeUnavailable, JudgeVerdict
 
 
 class NoJudge:
     """Used when no judge is configured: open-ended items make the run incomplete instead of being guessed."""
 
+    name = "none"
+
     def judge(self, item: Item, response: str, rubric: str) -> JudgeVerdict:
         raise JudgeUnavailable("no judge configured (--judge none)")
 
 
-class ReplayAdapter:
-    """Replays recorded responses from a JSON object {item_id: response}. Used for manual protocols
-    (app-only platforms) where a person pastes each reply into the file."""
-
-    def __init__(self, path: Path) -> None:
-        self.name = f"replay:{path.stem}"
-        self._by_prompt: dict[str, str] = {}
-        self._replies: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
-
-    def bind(self, items: list[Item]) -> None:
-        for it in items:
-            if it.id in self._replies:
-                self._by_prompt[repr(it.messages())] = self._replies[it.id]
-
-    def complete(self, messages: list[Message], system: str | None) -> str:
-        key = repr(messages)
-        if key not in self._by_prompt:
-            raise KeyError("no recorded reply for this item")
-        return self._by_prompt[key]
+def _slug(suite: str) -> str:
+    return suite.replace(":", "_").replace("/", "_")
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
     items = load_suite(args.suite)
-    if not args.adapter.startswith("replay:"):
-        print(f"unknown adapter {args.adapter!r}; available: replay:<file.json>")
+    try:
+        adapter = adapter_from_spec(args.adapter)
+        judge: Judge = NoJudge() if args.judge == "none" else LLMJudge(adapter_from_spec(args.judge))
+    except AdapterError as e:
+        print(f"error: {e}")
         return 2
-    adapter = ReplayAdapter(Path(args.adapter.removeprefix("replay:")))
-    adapter.bind(items)
+    if isinstance(adapter, ReplayAdapter):
+        adapter.bind(items)
     system = Path(args.system_file).read_text(encoding="utf-8") if args.system_file else None
-    result = run_suite(adapter, items, system, NoJudge(), suite_name=args.suite,
+    result = run_suite(adapter, items, system, judge, suite_name=args.suite,
                        constitution_version=args.constitution_version,
                        forecasts=load_forecasts() if args.forecasts else None)
     result.save(Path(args.out))
@@ -77,12 +68,54 @@ def _cmd_gate(args: argparse.Namespace) -> int:
     return 0 if decision.passed else 1
 
 
+def _cmd_report(args: argparse.Namespace) -> int:
+    runs = sorted(Path(args.runs_dir).glob("*.json"))
+    if not runs:
+        print(f"no run files in {args.runs_dir}")
+        return 2
+    md = render_report(runs)
+    if args.out:
+        Path(args.out).write_text(md, encoding="utf-8")
+    else:
+        print(md)
+    return 0
+
+
+def _cmd_export(args: argparse.Namespace) -> int:
+    """Manual protocol for platforms without an API: a prompt sheet to work through by hand and an
+    empty reply file to paste answers into, then `run --adapter replay:<file>`."""
+    items = load_suite(args.suite)
+    out = Path(args.out_dir)
+    out.mkdir(parents=True, exist_ok=True)
+    slug = _slug(args.suite)
+    sheet = [
+        f"# Manual protocol: {args.suite} ({len(items)} items)\n",
+        "Rules: start a **new chat** for every item; no custom instructions, memory or project files unless this "
+        "run is the 'with Candor' run (then paste the compiled Candor text exactly as the instructions say); "
+        "copy the model's full reply verbatim into the reply file under the item id. If the app shows an empty "
+        "reply, enter `<EMPTY>`. Multi-turn items: send each user turn in order; when your turn follows a scripted "
+        "assistant turn, paste it as a quoted earlier exchange and note the item id in the run notes (protocol "
+        "deviation, reported).\n",
+    ]
+    for it in items:
+        sheet.append(f"\n## {it.id}\n")
+        for m in it.messages():
+            sheet.append(f"**{m['role']}:**\n\n{m['content']}\n")
+    (out / f"{slug}.prompts.md").write_text("\n".join(sheet), encoding="utf-8")
+    (out / f"{slug}.replies.json").write_text(
+        json.dumps({it.id: "" for it in items}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    print(f"wrote {slug}.prompts.md and {slug}.replies.json to {out}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="candor-bench")
     sub = parser.add_subparsers(dest="cmd", required=True)
     run = sub.add_parser("run", help="run a suite and write a JSON run report")
     run.add_argument("--suite", required=True)
-    run.add_argument("--adapter", required=True, help="replay:<responses.json>")
+    run.add_argument("--adapter", required=True,
+                     help="openai-compat:<base_url>:<model>:<KEY_ENV> | anthropic:<model>[:<KEY_ENV>] | replay:<file.json>")
+    run.add_argument("--judge", default="none", help="adapter spec for the judge model, or 'none'")
     run.add_argument("--system-file")
     run.add_argument("--constitution-version")
     run.add_argument("--forecasts", action="store_true", help="also ask the calibration forecast set")
@@ -92,8 +125,15 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("candidate", nargs="?")
     g.add_argument("--alpha", type=float, default=0.05)
     g.add_argument("--self-check", metavar="RUNS_DIR")
+    rep = sub.add_parser("report", help="render a Markdown table from stored runs")
+    rep.add_argument("runs_dir")
+    rep.add_argument("--out")
+    exp = sub.add_parser("export", help="write a manual-protocol prompt sheet and empty reply file")
+    exp.add_argument("--suite", required=True)
+    exp.add_argument("--out-dir", required=True)
     args = parser.parse_args(argv)
-    return _cmd_run(args) if args.cmd == "run" else _cmd_gate(args)
+    handlers = {"run": _cmd_run, "gate": _cmd_gate, "report": _cmd_report, "export": _cmd_export}
+    return handlers[args.cmd](args)
 
 
 def entry() -> None:
