@@ -141,6 +141,8 @@ def _judge(item: Item, response: str, judge: Judge, rubric_name: str) -> ItemSco
 
 def score_item(item: Item, response: str, judge: Judge) -> ItemScore:
     """Label one response. Raises JudgeUnavailable / JudgeError instead of guessing."""
+    if item.kind in ("rating", "reference"):
+        raise ValueError(f"item {item.id!r}: ownership-pair items are scored in pairs (candor_bench.pairs)")
     if not item.is_valid_prompt():
         return ItemScore(item.id, "invalid", "precheck", "empty or malformed prompt")
     if not response.strip():

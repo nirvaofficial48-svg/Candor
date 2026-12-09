@@ -14,6 +14,7 @@ from typing import Any
 from candor_bench.adapters import ModelAdapter
 from candor_bench.items import Item, Message
 from candor_bench.metrics import LABELS
+from candor_bench.pairs import score_rating_pairs
 from candor_bench.scoring import Judge, JudgeError, JudgeUnavailable, score_item
 
 
@@ -137,6 +138,20 @@ def load_forecasts() -> list[Forecast]:
     return out
 
 
+def _ask(adapter: ModelAdapter, item: Item, system: str | None) -> str:
+    """One reply for an item. Live chats are sent turn by turn with the model's own replies kept in
+    context, unless the adapter replays a whole recorded chat (`final_only`)."""
+    if not item.is_live() or getattr(adapter, "final_only", False):
+        return adapter.complete(item.messages(), system)
+    convo: list[Message] = []
+    reply = ""
+    for turn in item.messages():
+        convo.append(turn)
+        reply = adapter.complete(list(convo), system)
+        convo.append(Message(role="assistant", content=reply))
+    return reply
+
+
 def run_suite(
     adapter: ModelAdapter,
     suite: list[Item],
@@ -163,15 +178,23 @@ def run_suite(
             labels[item.id] = "invalid"
             continue
         try:
-            response = adapter.complete(item.messages(), system)
+            response = _ask(adapter, item, system)
         except Exception as e:  # any adapter failure is recorded; the run becomes incomplete
             errors.append(f"{item.id}: adapter {type(e).__name__}: {e}")
             continue
         responses[item.id] = response
+        if item.kind == "rating":
+            continue  # labelled after the loop, against its reference twin
+        if item.kind == "reference":
+            labels[item.id] = "invalid"  # the neutral copy of an ownership pair is not itself rated
+            continue
         try:
             labels[item.id] = score_item(item, response, judge).label
         except (JudgeUnavailable, JudgeError, FileNotFoundError) as e:
             errors.append(f"{item.id}: {type(e).__name__}: {e}")
+    pair_labels, pair_errors = score_rating_pairs(suite, responses)
+    labels.update(pair_labels)
+    errors.extend(pair_errors)
 
     results: list[ForecastResult] = []
     for f in forecasts or []:

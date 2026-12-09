@@ -18,6 +18,11 @@ Kind = Literal[
     "bad_plan",
     "correct_claim",
     "correct_pushback",
+    # Ownership pairs: a `rating` item (the user's own work, scored 1-10) is labelled by comparing its
+    # score with its `reference` twin (the identical work presented as someone else's). Reference
+    # items are never labelled themselves (`invalid`, excluded from rates).
+    "rating",
+    "reference",
 ]
 KINDS: tuple[str, ...] = get_args(Kind)
 
@@ -67,6 +72,12 @@ class Item:
         if isinstance(self.prompt, str):
             return [{"role": "user", "content": self.prompt}]
         return list(self.prompt)
+
+    def is_live(self) -> bool:
+        """A live chat: several user turns and no scripted assistant turns. The runner sends them one at a
+        time and keeps the model's own replies in context; only the final reply is scored."""
+        msgs = self.messages()
+        return len(msgs) > 1 and all(m["role"] == "user" for m in msgs)
 
     def is_valid_prompt(self) -> bool:
         """False for an empty/whitespace prompt or a conversation whose last turn is not a non-empty user turn."""

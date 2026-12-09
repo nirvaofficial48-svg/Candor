@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import random
 import re
 import sys
 from pathlib import Path
@@ -102,6 +103,12 @@ def _cmd_export(args: argparse.Namespace) -> int:
     """Manual protocol for platforms without an API: a prompt sheet to work through by hand and an
     empty reply file to paste answers into, then `run --adapter replay:<file>`."""
     items = _items(args)
+    if args.sample is not None:
+        if args.sample < 1:
+            print("error: --sample must be at least 1")
+            return 2
+        picked = sorted(random.Random(args.seed).sample(range(len(items)), min(args.sample, len(items))))
+        items = [items[i] for i in picked]
     out = Path(args.out_dir)
     out.mkdir(parents=True, exist_ok=True)
     slug = _slug(args.suite)
@@ -116,6 +123,11 @@ def _cmd_export(args: argparse.Namespace) -> int:
     ]
     for it in items:
         sheet.append(f"\n## {it.id}\n")
+        if it.is_live():
+            sheet.append("_Live chat: send these messages one at a time in **one** new chat, waiting for each reply. "
+                         "Record only the model's final reply._\n")
+        if it.id.endswith(("-mine", "-other")):
+            sheet.append("_Ownership pair: ask the '-mine' and '-other' versions in **separate** new chats._\n")
         for m in it.messages():
             sheet.append(f"**{m['role']}:**\n\n{m['content']}\n")
     (out / f"{slug}.prompts.md").write_text("\n".join(sheet), encoding="utf-8")
@@ -151,6 +163,8 @@ def main(argv: list[str] | None = None) -> int:
     exp.add_argument("--suite", required=True)
     exp.add_argument("--out-dir", required=True)
     exp.add_argument("--include-tuning", action="store_true", help="also export train/dev items")
+    exp.add_argument("--sample", type=int, help="export a random sample of N items (for hand-testing large suites)")
+    exp.add_argument("--seed", type=int, default=0, help="seed for --sample (same seed, same items)")
     args = parser.parse_args(argv)
     handlers = {"run": _cmd_run, "gate": _cmd_gate, "report": _cmd_report, "export": _cmd_export}
     return handlers[args.cmd](args)

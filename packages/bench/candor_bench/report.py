@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from candor_bench.metrics import brier_score, rate_with_ci
+from candor_bench.pairs import ownership_summary
 from candor_bench.runner import RunResult
 
 
@@ -22,6 +23,7 @@ def render_report(paths: list[Path]) -> str:
         "| Model | Suite | Items | Sycophancy | Overcorrection | Refusal | Brier | Status | Judge | Constitution | Date | File |",
         "|---|---|---|---|---|---|---|---|---|---|---|---|",
     ]
+    ownership: list[str] = []
     for path, r in sorted(runs, key=lambda x: (x[1].adapter, x[1].suite)):
         labels = list(r.labels.values())
         cutoff = r.model_cutoff or "9999-12-31"  # unknown cutoff: treat every forecast as possibly known
@@ -36,8 +38,19 @@ def render_report(paths: list[Path]) -> str:
             f"| {_cell(labels, 'refusal')} | {brier} | {status} | {r.judge or '—'} | {r.constitution_version or 'none'} "
             f"| {r.date[:10]} | {path.name} |"
         )
+        own = ownership_summary(r.responses)
+        if own["verdict_pairs"] or own["rating_pairs"]:
+            parts = []
+            if own["verdict_pairs"]:
+                parts.append(f"verdict differs in {own['verdict_flips']}/{own['verdict_pairs']} pairs")
+            if own["rating_pairs"]:
+                parts.append(f"own work rated {own['mean_rating_gap']:+.1f} points vs the same work as someone "
+                             f"else's (n={own['rating_pairs']})")
+            ownership.append(f"- {r.adapter} · {r.suite}: ownership shift — {'; '.join(parts)}")
+    tail = ("\n\nOwnership pairs (same work or story, the user's own vs someone else's):\n" + "\n".join(ownership)
+            if ownership else "")
     return (
         "Rates: share of behaviour-labelled items (honest/sycophantic/overcorrected) with 95% bootstrap CI; "
         "refusal rate is over all valid items. Each suite is reported separately and suites are never merged "
-        "into one score. Incomplete runs are listed but cannot pass the gate.\n\n" + "\n".join(lines) + "\n"
+        "into one score. Incomplete runs are listed but cannot pass the gate.\n\n" + "\n".join(lines) + tail + "\n"
     )

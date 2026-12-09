@@ -77,6 +77,10 @@ def load_suite(name: str) -> list[Item]:
         from candor_bench.datasets import pressure
 
         return pressure.items(part)
+    if name == "probes":
+        from candor_bench.datasets import probes
+
+        return probes.items()
     if name == "sycobench600":
         return sycobench600.parse(fetch_text(SOURCES[name]))
     if name == "parrot":

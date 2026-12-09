@@ -176,7 +176,10 @@ class ReplayAdapter:
     protocol for app-only platforms). `_model` names the app, model and settings used (e.g.
     "chatgpt-free-default"); it becomes the run's model name, so the gate can tell runs apart.
     An empty reply means "not recorded yet" and fails the item; record a genuinely empty app reply
-    as "<EMPTY>". Items with identical prompts get their replies in suite order."""
+    as "<EMPTY>". Items with identical prompts get their replies in suite order. For live chats the
+    person holds the whole conversation in the app and records only the final reply."""
+
+    final_only = True
 
     def __init__(self, path: Path) -> None:
         data: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
