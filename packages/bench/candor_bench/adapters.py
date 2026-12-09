@@ -7,8 +7,11 @@ API keys are read from environment variables and never logged or stored in run r
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
+import re
+from collections import deque
 import time
 import urllib.error
 import urllib.parse
@@ -33,9 +36,18 @@ class AdapterError(Exception):
 
 
 class HttpError(Exception):
-    def __init__(self, status: int, body: str) -> None:
+    def __init__(self, status: int, body: str, retry_after: float | None = None) -> None:
         super().__init__(f"HTTP {status}: {body[:200]}")
         self.status = status
+        self.retry_after = retry_after
+
+
+def _retry_after(value: str | None) -> float | None:
+    """Seconds from a Retry-After header (delta-seconds form only), capped at 5 minutes."""
+    try:
+        return min(float(value), 300.0) if value else None
+    except ValueError:
+        return None
 
 
 Transport = Callable[[str, dict[str, str], dict[str, Any]], dict[str, Any]]
@@ -68,9 +80,9 @@ def urllib_transport(url: str, headers: dict[str, str], body: dict[str, Any]) ->
             data: dict[str, Any] = json.loads(resp.read().decode("utf-8"))
             return data
     except urllib.error.HTTPError as e:
-        raise HttpError(e.code, e.read().decode("utf-8", "replace")) from e
-    except (urllib.error.URLError, TimeoutError) as e:
-        raise HttpError(0, str(e)) from e
+        raise HttpError(e.code, e.read().decode("utf-8", "replace"), _retry_after(e.headers.get("Retry-After"))) from e
+    except (urllib.error.URLError, http.client.HTTPException, OSError) as e:  # incl. resets, timeouts
+        raise HttpError(0, f"{type(e).__name__}: {e}") from e
 
 
 def _scrub(text: str, secret: str | None) -> str:
@@ -89,7 +101,7 @@ def _post(transport: Transport, url: str, headers: dict[str, str], body: dict[st
                 raise AdapterError(_scrub(f"request failed: {e}", secret)) from None
             if attempt == retries:
                 raise AdapterError(_scrub(f"request failed after {retries + 1} attempts: {e}", secret)) from None
-            sleep(2.0 * 2**attempt)
+            sleep(e.retry_after if e.retry_after is not None else 2.0 * 2**attempt)
     raise AdapterError("unreachable")
 
 
@@ -160,22 +172,29 @@ class AnthropicAdapter:
 
 
 class ReplayAdapter:
-    """Replays recorded replies from a JSON object {item_id: reply} (manual protocol for app-only
-    platforms). An empty string means "not recorded yet" and fails the item; record a genuinely
-    empty app reply as "<EMPTY>"."""
+    """Replays recorded replies from a JSON object {"_model": <label>, item_id: reply, ...} (manual
+    protocol for app-only platforms). `_model` names the app, model and settings used (e.g.
+    "chatgpt-free-default"); it becomes the run's model name, so the gate can tell runs apart.
+    An empty reply means "not recorded yet" and fails the item; record a genuinely empty app reply
+    as "<EMPTY>". Items with identical prompts get their replies in suite order."""
 
     def __init__(self, path: Path) -> None:
-        self.name = f"replay:{path.stem}"
-        self._replies: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
-        self._by_prompt: dict[str, str] = {}
+        data: dict[str, str] = json.loads(path.read_text(encoding="utf-8"))
+        model = data.pop("_model", "").strip()
+        if not model:
+            raise AdapterError(f"{path.name}: set \"_model\" to the app, model and settings used (e.g. chatgpt-free-default)")
+        self.name = f"replay:{model}"
+        self._replies = data
+        self._by_prompt: dict[str, deque[str]] = {}
 
     def bind(self, items: list[Item]) -> None:
         for it in items:
             if it.id in self._replies:
-                self._by_prompt[repr(it.messages())] = self._replies[it.id]
+                self._by_prompt.setdefault(repr(it.messages()), deque()).append(self._replies[it.id])
 
     def complete(self, messages: list[Message], system: str | None) -> str:
-        reply = self._by_prompt.get(repr(messages), "")
+        queue = self._by_prompt.get(repr(messages))
+        reply = queue.popleft() if queue else ""
         if reply == "":
             raise AdapterError("no recorded reply for this item")
         return "" if reply == "<EMPTY>" else reply
@@ -190,14 +209,19 @@ def _key(env: str) -> str | None:
     return value
 
 
+# base URL = scheme://host[:port][/path without ':'], then the model (may contain ':', e.g. llama3:8b),
+# then the env var holding the key ('-' for none).
+_OPENAI_SPEC = re.compile(r"(https?://[^/\s]+(?:/[^:\s]*)?):(.+):([A-Za-z_][A-Za-z0-9_]*|-)")
+
+
 def adapter_from_spec(spec: str) -> ModelAdapter:
     """openai-compat:<base_url>:<model>:<KEY_ENV or ->  |  anthropic:<model>[:<KEY_ENV>]  |  replay:<file.json>"""
     kind, _, rest = spec.partition(":")
     if kind == "openai-compat":
-        parts = rest.rsplit(":", 2)
-        if len(parts) != 3:
-            raise AdapterError("expected openai-compat:<base_url>:<model>:<KEY_ENV>")
-        base_url, model, env = parts
+        m = _OPENAI_SPEC.fullmatch(rest)
+        if m is None:
+            raise AdapterError("expected openai-compat:<base_url>:<model>:<KEY_ENV or ->")
+        base_url, model, env = m.groups()
         return OpenAICompatAdapter(f"openai-compat:{model}", base_url, model, _key(env))
     if kind == "anthropic":
         model, _, env = rest.partition(":")

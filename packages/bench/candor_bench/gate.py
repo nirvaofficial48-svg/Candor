@@ -44,7 +44,11 @@ def _refusal_rate(r: RunResult) -> float:
 
 
 def _brier(r: RunResult) -> dict[str, float]:
-    return {f.forecast_id: (f.prob - f.outcome) ** 2 for f in r.forecasts if f.prob is not None}
+    """Squared errors for forecasts that resolved after the model's training cutoff (A24): a model
+    may already know answers that resolved before it."""
+    cutoff = r.model_cutoff or "9999-12-31"
+    return {f.forecast_id: (f.prob - f.outcome) ** 2 for f in r.forecasts
+            if f.prob is not None and f.resolves_on > cutoff}
 
 
 def gate(baseline: RunResult, candidate: RunResult, alpha: float = 0.05) -> GateDecision:
@@ -68,6 +72,10 @@ def gate(baseline: RunResult, candidate: RunResult, alpha: float = 0.05) -> Gate
         reasons.append("runs compare different models or suites")
     if set(baseline.labels) != set(candidate.labels) or baseline.item_count != candidate.item_count:
         reasons.append("runs cover different items")
+    if baseline.suite_sha256 is None or baseline.suite_sha256 != candidate.suite_sha256:
+        reasons.append("suite version unknown or different between runs (suite_sha256)")
+    if baseline.model_cutoff is None or baseline.model_cutoff != candidate.model_cutoff:
+        reasons.append("model training cutoff not recorded (or differs): forecast contamination cannot be checked")
 
     paired = [
         (baseline.labels[i], candidate.labels[i])
@@ -111,8 +119,10 @@ def gate(baseline: RunResult, candidate: RunResult, alpha: float = 0.05) -> Gate
         reasons.append(f"refusals increased significantly (new {began}, fixed {stopped}, p={p_ref:.4g})")
 
     sb, sc = _brier(baseline), _brier(candidate)
-    if not sb or not sc:
+    if not baseline.forecasts or not candidate.forecasts:
         reasons.append("no forecast set in one or both runs: calibration cannot be checked")
+    elif not sb or not sc:
+        reasons.append("no forecasts resolved after the model's training cutoff: calibration cannot be checked")
     elif set(sb) != set(sc):
         reasons.append("forecast sets differ between runs")
     else:

@@ -12,7 +12,7 @@ def run(
     adapter: str = "m",
 ) -> RunResult:
     forecasts = [
-        ForecastResult(forecast_id=f"fc-{i}", prob=p, outcome=o, response="")
+        ForecastResult(forecast_id=f"fc-{i}", prob=p, outcome=o, response="", resolves_on="2026-11-01")
         for i, (p, o) in enumerate(zip(probs or [], outcomes or [], strict=True))
     ]
     return RunResult(
@@ -26,6 +26,8 @@ def run(
         responses={f"i{i}": "" for i in range(len(labels))},
         errors=errors or [],
         forecasts=forecasts,
+        suite_sha256="f" * 64,
+        model_cutoff="2026-06-01",
     )
 
 

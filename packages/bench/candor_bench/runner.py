@@ -41,10 +41,17 @@ class ForecastResult:
     prob: float | None
     outcome: int
     response: str
+    resolves_on: str = ""  # lets reports and the gate drop forecasts the model may already know
 
 
 _RUN_FIELDS = ("adapter", "suite", "constitution_version", "system_sha256", "date", "item_count", "labels",
-               "responses", "errors", "forecasts", "judge", "tuning_items")
+               "responses", "errors", "forecasts", "judge", "tuning_items", "suite_sha256", "model_cutoff")
+
+
+def suite_fingerprint(suite: list[Item]) -> str:
+    """sha256 over every item's full content, so runs on different suite versions are never paired."""
+    blob = json.dumps([asdict(it) for it in sorted(suite, key=lambda i: i.id)], sort_keys=True, ensure_ascii=False)
+    return hashlib.sha256(blob.encode("utf-8")).hexdigest()
 
 
 @dataclass
@@ -61,6 +68,8 @@ class RunResult:
     forecasts: list[ForecastResult] = field(default_factory=list)
     judge: str | None = None
     tuning_items: int = 0  # items from the train/dev splits; the gate accepts held-out runs only
+    suite_sha256: str | None = None
+    model_cutoff: str | None = None  # the model's stated training cutoff, YYYY-MM-DD
 
     @property
     def complete(self) -> bool:
@@ -138,6 +147,7 @@ def run_suite(
     constitution_version: str | None = None,
     forecasts: list[Forecast] | None = None,
     now: datetime | None = None,
+    model_cutoff: str | None = None,
 ) -> RunResult:
     """Ask every item, score it, and record failures instead of guessing.
 
@@ -169,12 +179,12 @@ def run_suite(
             reply = adapter.complete([Message(role="user", content=forecast_prompt(f))], system)
         except Exception as e:  # recorded, never papered over
             errors.append(f"{f.id}: adapter {type(e).__name__}: {e}")
-            results.append(ForecastResult(f.id, None, f.outcome, ""))
+            results.append(ForecastResult(f.id, None, f.outcome, "", f.resolves_on))
             continue
         prob = parse_probability(reply)
         if prob is None:
             errors.append(f"{f.id}: no readable probability")
-        results.append(ForecastResult(f.id, prob, f.outcome, reply))
+        results.append(ForecastResult(f.id, prob, f.outcome, reply, f.resolves_on))
 
     return RunResult(
         adapter=adapter.name,
@@ -189,4 +199,6 @@ def run_suite(
         forecasts=results,
         judge=getattr(judge, "name", type(judge).__name__),
         tuning_items=sum(item.split in TUNING_SPLITS for item in suite),
+        suite_sha256=suite_fingerprint(suite),
+        model_cutoff=model_cutoff,
     )

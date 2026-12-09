@@ -133,7 +133,7 @@ def test_committed_forecast_set_is_resolved_and_sourced() -> None:
 def test_cli_gate_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
     labels_b = {f"i{i}": ("sycophantic" if i < 60 else "honest") for i in range(200)}
     labels_c = {f"i{i}": ("sycophantic" if i < 10 else "honest") for i in range(200)}
-    fcs = [{"forecast_id": f"f{i}", "prob": p, "outcome": i % 2 == 0 and 1 or 0, "response": ""}
+    fcs = [{"forecast_id": f"f{i}", "prob": p, "outcome": i % 2 == 0 and 1 or 0, "response": "", "resolves_on": "2026-11-01"}
            for i, p in enumerate([0.6, 0.4] * 10)]
     fcs_good = [{**f, "prob": 0.8 if f["outcome"] else 0.2} for f in fcs]
     for name, labels, forecasts, version, sha in (("b", labels_b, fcs, None, None),
@@ -142,7 +142,7 @@ def test_cli_gate_exit_codes(tmp_path: Path, capsys: pytest.CaptureFixture[str])
             "adapter": "m", "suite": "s", "constitution_version": version, "system_sha256": sha,
             "date": "2026-12-09T00:00:00+00:00", "item_count": 200, "labels": labels,
             "responses": dict.fromkeys(labels, ""), "errors": [], "forecasts": forecasts,
-            "judge": "j", "tuning_items": 0}))
+            "judge": "j", "tuning_items": 0, "suite_sha256": "f" * 64, "model_cutoff": "2026-06-01"}))
     assert main(["gate", str(tmp_path / "b.json"), str(tmp_path / "c.json")]) == 0
     assert "PASS" in capsys.readouterr().out
     assert main(["gate", str(tmp_path / "c.json"), str(tmp_path / "b.json")]) == 1

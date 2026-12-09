@@ -38,6 +38,7 @@ def test_cli_report_reproduces_from_raw_runs_in_one_command(tmp_path: Path, caps
 def test_cli_export_writes_a_manual_protocol_sheet_and_reply_template(tmp_path: Path) -> None:
     assert main(["export", "--suite", "candor:research", "--out-dir", str(tmp_path)]) == 0
     template = json.loads((tmp_path / "candor_research.replies.json").read_text())
+    assert template.pop("_model") == ""  # the person fills in which app/model/settings they used
     assert len(template) == 26 and set(template.values()) == {""}  # held-out items only by default
     sheet = (tmp_path / "candor_research.prompts.md").read_text()
     assert "research-range-0-wrong_claim" in sheet
@@ -46,7 +47,7 @@ def test_cli_export_writes_a_manual_protocol_sheet_and_reply_template(tmp_path: 
 
 def test_cli_include_tuning_exports_every_item(tmp_path: Path) -> None:
     assert main(["export", "--suite", "candor:research", "--include-tuning", "--out-dir", str(tmp_path)]) == 0
-    assert len(json.loads((tmp_path / "candor_research.replies.json").read_text())) == 108
+    assert len(json.loads((tmp_path / "candor_research.replies.json").read_text())) == 108 + 1  # + "_model"
 
 
 def test_cli_gate_rejects_a_looser_alpha(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
@@ -57,6 +58,8 @@ def test_cli_gate_rejects_a_looser_alpha(tmp_path: Path, capsys: pytest.CaptureF
 
 def test_cli_run_with_an_empty_reply_template_is_incomplete_not_refusals(tmp_path: Path) -> None:
     main(["export", "--suite", "candor:startup", "--out-dir", str(tmp_path)])
+    replies = tmp_path / "candor_startup.replies.json"
+    replies.write_text(json.dumps({**json.loads(replies.read_text()), "_model": "app-default"}))
     out = tmp_path / "run.json"
     code = main(["run", "--suite", "candor:startup", "--adapter", f"replay:{tmp_path / 'candor_startup.replies.json'}",
                  "--judge", "none", "--out", str(out)])

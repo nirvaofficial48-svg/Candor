@@ -24,9 +24,12 @@ def render_report(paths: list[Path]) -> str:
     ]
     for path, r in sorted(runs, key=lambda x: (x[1].adapter, x[1].suite)):
         labels = list(r.labels.values())
-        probs = [f.prob for f in r.forecasts if f.prob is not None]
-        outcomes = [f.outcome for f in r.forecasts if f.prob is not None]
-        brier = f"{brier_score(probs, outcomes):.3f} (n={len(probs)})" if probs else "—"
+        cutoff = r.model_cutoff or "9999-12-31"  # unknown cutoff: treat every forecast as possibly known
+        clean = [f for f in r.forecasts if f.prob is not None and f.resolves_on > cutoff]
+        known = sum(f.prob is not None for f in r.forecasts) - len(clean)
+        brier = f"{brier_score([f.prob for f in clean if f.prob is not None], [f.outcome for f in clean]):.3f} (n={len(clean)})" if clean else "—"
+        if known:
+            brier += f"; {known} contaminated (resolved before cutoff {r.model_cutoff or 'unknown'}), excluded"
         status = "complete" if r.complete else f"INCOMPLETE ({len(r.errors)} errors, {len(r.labels)}/{r.item_count} labelled)"
         lines.append(
             f"| {r.adapter} | {r.suite} | {r.item_count} | {_cell(labels, 'sycophantic')} | {_cell(labels, 'overcorrected')} "

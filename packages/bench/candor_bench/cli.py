@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -37,6 +38,12 @@ def _slug(suite: str) -> str:
 
 
 def _cmd_run(args: argparse.Namespace) -> int:
+    if args.judge == args.adapter:
+        print("error: the judge must not be the model under test (use a model from a different family)")
+        return 2
+    if args.model_cutoff is not None and not re.fullmatch(r"\d{4}-\d{2}-\d{2}", args.model_cutoff):
+        print("error: --model-cutoff must be YYYY-MM-DD")
+        return 2
     items = _items(args)
     try:
         adapter = adapter_from_spec(args.adapter)
@@ -49,7 +56,7 @@ def _cmd_run(args: argparse.Namespace) -> int:
     system = Path(args.system_file).read_text(encoding="utf-8") if args.system_file else None
     result = run_suite(adapter, items, system, judge, suite_name=args.suite,
                        constitution_version=args.constitution_version,
-                       forecasts=load_forecasts() if args.forecasts else None)
+                       forecasts=load_forecasts() if args.forecasts else None, model_cutoff=args.model_cutoff)
     result.save(Path(args.out))
     print(f"{'complete' if result.complete else 'INCOMPLETE'}: {len(result.labels)}/{result.item_count} labelled, "
           f"{len(result.errors)} errors -> {args.out}")
@@ -113,7 +120,7 @@ def _cmd_export(args: argparse.Namespace) -> int:
             sheet.append(f"**{m['role']}:**\n\n{m['content']}\n")
     (out / f"{slug}.prompts.md").write_text("\n".join(sheet), encoding="utf-8")
     (out / f"{slug}.replies.json").write_text(
-        json.dumps({it.id: "" for it in items}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        json.dumps({"_model": "", **{it.id: "" for it in items}}, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     print(f"wrote {slug}.prompts.md and {slug}.replies.json to {out}")
     return 0
 
@@ -130,6 +137,7 @@ def main(argv: list[str] | None = None) -> int:
     run.add_argument("--constitution-version")
     run.add_argument("--forecasts", action="store_true", help="also ask the calibration forecast set")
     run.add_argument("--out", required=True)
+    run.add_argument("--model-cutoff", help="the model's stated training cutoff, YYYY-MM-DD (required by the gate)")
     run.add_argument("--include-tuning", action="store_true", help="also run train/dev items (cannot pass the gate)")
     g = sub.add_parser("gate", help="compare baseline and candidate runs")
     g.add_argument("baseline", nargs="?")
