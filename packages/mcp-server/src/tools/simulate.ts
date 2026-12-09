@@ -90,7 +90,7 @@ const SimInputSchema = z.strictObject({
   origin: z.enum(PROVENANCE_KINDS),
   note: z.string().optional(),
 });
-const RequestSchema = z.strictObject({
+export const SimRequestSchema = z.strictObject({
   model: z.enum(['runway', 'growth', 'income']),
   inputs: z.record(z.string(), SimInputSchema),
   target: finite.optional(),
@@ -199,7 +199,7 @@ export function spearman(xs: readonly number[], ys: readonly number[]): number {
 }
 
 export function simMonteCarlo(req: SimRequest): ToolResult<SimResult> {
-  const parsed = RequestSchema.safeParse(req);
+  const parsed = SimRequestSchema.safeParse(req);
   if (!parsed.success) {
     const issue = parsed.error.issues[0];
     return fail('INVALID_INPUT', `invalid request at ${issue?.path.join('.') || '(root)'}: ${issue?.message ?? 'unknown'}`, false);

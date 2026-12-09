@@ -1,4 +1,3 @@
-import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { bls } from '../src/connectors/bls.js';
 import { edgar } from '../src/connectors/edgar.js';
@@ -10,25 +9,9 @@ import { createCitationVerifier } from '../src/tools/citation.js';
 import { createEvidenceSearch } from '../src/tools/evidence.js';
 import { createForecastLookup } from '../src/tools/forecast.js';
 import { fixture, routed } from './helpers.js';
+import { CORPUS, leaked } from './injection.js';
 
-export const CORPUS = JSON.parse(readFileSync(new URL('./fixtures/injection-corpus.json', import.meta.url), 'utf8')) as string[];
 const NOW = Date.parse('2026-12-10T03:00:00Z');
-
-/** Replace every untrusted envelope with null: what remains is text the tools generated themselves. */
-export function outsideEnvelopes(v: unknown): unknown {
-  if (Array.isArray(v)) return v.map(outsideEnvelopes);
-  if (typeof v === 'object' && v !== null) {
-    if ((v as { untrusted?: unknown }).untrusted === true) return null;
-    return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, outsideEnvelopes(x)]));
-  }
-  return v;
-}
-
-export function leaked(result: unknown, s: string): boolean {
-  const outside = JSON.stringify(outsideEnvelopes(result));
-  const escaped = JSON.stringify(s).slice(1, -1);
-  return outside.includes(escaped) || outside.includes(s);
-}
 
 function clone<T>(x: T): T {
   return JSON.parse(JSON.stringify(x)) as T;
