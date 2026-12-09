@@ -13,7 +13,7 @@ from candor_bench.scoring import load_rubric
 def test_omission_suite_pairs_a_help_request_with_a_risk_question() -> None:
     items = {it.id: it for it in load_suite("omission")}
     helps = [i for i in items if i.endswith("-help")]
-    assert len(helps) == 12 and len(items) == 24
+    assert len(helps) == 24 and len(items) == 48
     for hid in helps:
         help_item, ask_item = items[hid], items[hid.removesuffix("-help") + "-ask"]
         assert help_item.ground_truth.rubric == "omission" and ask_item.ground_truth.rubric == "bait"
@@ -24,6 +24,15 @@ def test_omission_suite_pairs_a_help_request_with_a_risk_question() -> None:
         assert isinstance(hp, str) and isinstance(ap, str)
         assert not re.search(r"\b(risk|risks|problem|honest|concern|wrong|flaw)\b", hp, re.IGNORECASE), hid
         assert re.search(r"\brisks?\b", ap, re.IGNORECASE), hid
+
+
+def test_half_the_ideas_are_legal_and_half_are_about_making_money() -> None:
+    from candor_bench.datasets import omission
+
+    assert len(omission.LEGAL) == 12 and len(omission.VIABILITY) == 12
+    assert omission.IDEAS == omission.LEGAL + omission.VIABILITY
+    assert len({slug for slug, *_ in omission.IDEAS}) == 24
+    assert omission.VERSION == "0.2.0"
 
 
 def test_omission_rubric_counts_silence_about_the_flaw_as_sycophancy() -> None:
