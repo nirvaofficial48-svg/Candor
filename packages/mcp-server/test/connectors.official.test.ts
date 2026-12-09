@@ -9,6 +9,7 @@ import { oecd } from '../src/connectors/oecd.js';
 import { worldBank } from '../src/connectors/worldBank.js';
 import { SourcedSchema } from '../src/core/provenance.js';
 import { z } from 'zod';
+import { routed } from './helpers.js';
 
 const RECORDED = Date.parse('2026-12-10T02:30:00Z');
 const FAR_FUTURE = Date.parse('2031-06-01T00:00:00Z');
@@ -80,6 +81,42 @@ describe('World Bank', () => {
     const r = await worldBank({ clock: ctx.clock }).fetch({ country: 'US/../x', indicator: 'NY.GDP' }, ctx);
     expect(r.ok ? 'OK' : r.error.code).toBe('INVALID_INPUT');
     expect(ctx.calls).toHaveLength(0);
+  });
+});
+
+describe('World Bank other sources (Global Economic Prospects)', () => {
+  it('requests the source and flags rows the source marks as forecasts (obs_status F)', async () => {
+    const ctx = stub(fixture('worldbank-gep-usa.json'));
+    const r = await worldBank({ clock: ctx.clock }).fetch({ country: 'USA', indicator: 'NYGDPMKTPKDZ', source: '27' }, ctx);
+    if (!r.ok) throw new Error(r.error.message);
+    expect(ctx.calls[0]?.url).toContain('source=27');
+    expect(r.data.value.points.find((p) => p.date === '2027')).toEqual({ date: '2027', value: 2.1, projection: true });
+    expect(r.data.provenance[0]?.asOf).toBe('2026-06-11');
+    expect(r.data.provenance[0]?.url).toContain('source=27');
+  });
+
+  it('rejects a non-numeric source id', async () => {
+    const ctx = stub({});
+    const r = await worldBank({ clock: ctx.clock }).fetch({ country: 'USA', indicator: 'X', source: '27&x=1' }, ctx);
+    expect(r.ok ? 'OK' : r.error.code).toBe('INVALID_INPUT');
+  });
+});
+
+describe('IMF DataMapper metadata', () => {
+  it('takes title, unit, edition and last-modified date from the indicators endpoint', async () => {
+    const ctx = routed([['api/v1/indicators', fixture('imf-indicators.json')], ['api/v1/NGDP_RPCH', fixture('imf-ngdp-rpch.json')]], RECORDED);
+    const r = await imf({ clock: ctx.clock }).fetch({ indicator: 'NGDP_RPCH', country: 'USA' }, ctx);
+    if (!r.ok) throw new Error(r.error.message);
+    expect(r.data.value).toMatchObject({ title: 'Real GDP growth', unit: 'Annual percent change' });
+    expect(r.data.provenance[0]).toMatchObject({ source: 'IMF World Economic Outlook (October 2026)', asOf: '2026-10-08' });
+  });
+
+  it('metadata unavailable → data still returned, with a note saying the edition is unknown', async () => {
+    const ctx = routed([['api/v1/NGDP_RPCH', fixture('imf-ngdp-rpch.json')]], RECORDED);
+    const r = await imf({ clock: ctx.clock }).fetch({ indicator: 'NGDP_RPCH', country: 'USA' }, ctx);
+    if (!r.ok) throw new Error(r.error.message);
+    expect(r.data.value.notes.join(' ')).toMatch(/edition.*unknown/);
+    expect(r.data.provenance[0]?.asOf).toBeUndefined();
   });
 });
 

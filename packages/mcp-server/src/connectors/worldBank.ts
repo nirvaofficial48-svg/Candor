@@ -1,11 +1,13 @@
 import { fail, ok, type ToolResult } from '../core/errors.js';
 import type { Sourced } from '../core/provenance.js';
 import type { Clock, Connector, ConnectorContext } from './base.js';
-import { SourceClient, finishSeries, invalid, isRecord, provenanceFor, safeId, type Series } from './series.js';
+import { SourceClient, finishSeries, invalid, isRecord, provenanceFor, safeId, type Series, type SeriesPoint } from './series.js';
 
 export interface WorldBankQuery {
   country: string;
   indicator: string;
+  /** World Bank source id, e.g. "27" for Global Economic Prospects (forecasts). Default: World Development Indicators. */
+  source?: string;
 }
 
 /**
@@ -23,7 +25,9 @@ export function worldBank(o: { clock?: Clock; cacheTtlMs?: number } = {}): Conne
     async fetch(q: WorldBankQuery, ctx: ConnectorContext): Promise<ToolResult<Sourced<Series>>> {
       if (!safeId(q.country, /^[A-Za-z0-9]{2,3}$/)) return invalid('country');
       if (!safeId(q.indicator)) return invalid('indicator');
-      const url = `https://api.worldbank.org/v2/country/${q.country}/indicator/${q.indicator}?format=json&per_page=1000`;
+      if (q.source !== undefined && !/^\d{1,3}$/.test(q.source)) return invalid('source');
+      const src = q.source === undefined ? '' : `&source=${q.source}`;
+      const url = `https://api.worldbank.org/v2/country/${q.country}/indicator/${q.indicator}?format=json${src}&per_page=1000`;
       const r = await client.get(
         {
           url,
@@ -53,23 +57,30 @@ export function worldBank(o: { clock?: Clock; cacheTtlMs?: number } = {}): Conne
       let title = q.indicator;
       let unit = '';
       let missing = 0;
-      const points: { date: string; value: number }[] = [];
+      let sourceName = 'World Bank, World Development Indicators';
+      const points: SeriesPoint[] = [];
       for (const row of rows) {
         if (!isRecord(row)) continue;
         if (isRecord(row.indicator) && typeof row.indicator.value === 'string') title = row.indicator.value;
         if (typeof row.unit === 'string' && row.unit) unit = row.unit;
-        if (typeof row.value === 'number' && typeof row.date === 'string') points.push({ date: row.date, value: row.value });
-        else missing++;
+        if (typeof row.value === 'number' && typeof row.date === 'string') {
+          // obs_status "F" is the source's own forecast label (verified live on Global Economic Prospects, 2026-12-10).
+          points.push(row.obs_status === 'F' ? { date: row.date, value: row.value, projection: true } : { date: row.date, value: row.value });
+        } else missing++;
       }
       if (points.length === 0) return fail('EMPTY_SERIES', `World Bank has only missing values for ${q.indicator} in ${q.country}`, false);
+      if (q.source === '27') sourceName = 'World Bank, Global Economic Prospects';
+      else if (q.source !== undefined) sourceName = `World Bank, source ${q.source}`;
+      const projected = points.filter((p) => p.projection === true).length;
+      const notes = [
+        ...(missing ? [`${missing} periods have no value at the source`] : []),
+        ...(projected ? [`${projected} values are labelled forecasts by the source`] : []),
+      ];
       const now = client.clock.now();
-      const series = finishSeries(
-        { id: q.indicator, title, unit, frequency: 'A', points, notes: missing ? [`${missing} periods have no value at the source`] : [] },
-        now,
-      );
-      const publicUrl = `https://api.worldbank.org/v2/country/${q.country}/indicator/${q.indicator}?format=json`;
+      const series = finishSeries({ id: q.indicator, title, unit, frequency: 'A', points, notes }, now);
+      const publicUrl = `https://api.worldbank.org/v2/country/${q.country}/indicator/${q.indicator}?format=json${src}`;
       const asOf = typeof meta.lastupdated === 'string' ? meta.lastupdated : undefined;
-      return ok(provenanceFor(series, 'World Bank, World Development Indicators', publicUrl, now, asOf));
+      return ok(provenanceFor(series, sourceName, publicUrl, now, asOf));
     },
   };
 }

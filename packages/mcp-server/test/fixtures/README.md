@@ -12,3 +12,9 @@
 | `edgar-submissions.json` | **Constructed** from the documented `data.sec.gov/submissions` format (needs a contact User-Agent). Replace with a recording after a live smoke run. |
 
 Recorded files are untrusted third-party data and are only parsed as JSON.
+| `worldbank-gep-usa.json` | **Recorded live** 2026-12-10: `https://api.worldbank.org/v2/country/USA/indicator/NYGDPMKTPKDZ?source=27&format=json&date=2023:2029&per_page=100` (Global Economic Prospects; rows labelled `obs_status: "F"`, `lastupdated` 2026-06-11). |
+| `imf-indicators.json` | **Recorded live** 2026-12-10: `https://www.imf.org/external/datamapper/api/v1/indicators`, trimmed to NGDP_RPCH, PCPIPCH, LUR. Gives the WEO edition ("October 2026") and last-modified dates. |
+| `openalex-works.json` | **Recorded live** 2026-12-10: `https://api.openalex.org/works?search=small%20business%20survival%20rates&per_page=3&select=id,doi,title,publication_year,abstract_inverted_index,is_retracted,type` (keyless). |
+
+The base-rate data is not a test fixture. It is the official file itself: `src/data/eurostat-bd-size.json`, recorded live 2026-12-10 from the URL in `src/data/sources.json`, unmodified.
+

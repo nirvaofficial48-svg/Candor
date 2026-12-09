@@ -15,6 +15,38 @@ export interface ImfQuery {
  *   as projections (WEO convention: the current year onward are forecasts).
  * Terms: not audited (the IMF terms page refused automated reads; docs/data-source-terms.md).
  */
+const META_URL = 'https://www.imf.org/external/datamapper/api/v1/indicators';
+
+interface IndicatorInfo {
+  label?: string;
+  unit?: string;
+  /** e.g. "World Economic Outlook (October 2026)" */
+  edition?: string;
+  editionYear?: number;
+  /** YYYY-MM-DD from the source's "last-modified" */
+  lastModified?: string;
+}
+
+function readInfo(body: unknown, indicator: string): IndicatorInfo | null {
+  const all = isRecord(body) ? body.indicators : undefined;
+  const m = isRecord(all) ? all[indicator] : undefined;
+  if (!isRecord(m)) return null;
+  const str = (v: unknown) => (typeof v === 'string' && v.trim() ? v.trim() : undefined);
+  const edition = str(m.source);
+  const year = edition ? /\b(19|20)\d{2}\b/.exec(edition)?.[0] : undefined;
+  const lm = str(m['last-modified']);
+  const lastModified = lm && /^\d{4}-\d{2}-\d{2}/.test(lm) ? lm.slice(0, 10) : undefined;
+  const info: IndicatorInfo = {};
+  const label = str(m.label);
+  const unit = str(m.unit);
+  if (label) info.label = label;
+  if (unit) info.unit = unit;
+  if (edition) info.edition = edition;
+  if (year) info.editionYear = Number(year);
+  if (lastModified) info.lastModified = lastModified;
+  return info;
+}
+
 export function imf(o: { clock?: Clock; cacheTtlMs?: number } = {}): Connector<ImfQuery, Series> {
   const client = new SourceClient({ ...o, perSecond: 1 });
   return {
@@ -27,13 +59,16 @@ export function imf(o: { clock?: Clock; cacheTtlMs?: number } = {}): Connector<I
       const url = `https://www.imf.org/external/datamapper/api/v1/${q.indicator}/${q.country}`;
       const r = await client.get({ url }, ctx);
       if (!r.ok) return r;
+      const meta = await client.get({ url: META_URL }, ctx);
+      const info = meta.ok ? readInfo(meta.data, q.indicator) : null;
       const values = isRecord(r.data) ? r.data.values : undefined;
       const byCountry = isRecord(values) ? values[q.indicator] : undefined;
       const series = isRecord(byCountry) ? byCountry[q.country] : undefined;
       if (!isRecord(series)) return fail('EMPTY_SERIES', `IMF has no ${q.indicator} values for ${q.country}`, false);
 
       const now = client.clock.now();
-      const thisYear = new Date(now).getUTCFullYear();
+      // Years from the edition's year on are projections in a WEO edition; without the edition, use the retrieval year.
+      const thisYear = info?.editionYear ?? new Date(now).getUTCFullYear();
       const points: SeriesPoint[] = [];
       for (const [year, v] of Object.entries(series)) {
         if (!/^\d{4}$/.test(year) || typeof v !== 'number' || !Number.isFinite(v)) continue;
@@ -44,8 +79,8 @@ export function imf(o: { clock?: Clock; cacheTtlMs?: number } = {}): Connector<I
       const result = finishSeries(
         {
           id: q.indicator,
-          title: q.indicator,
-          unit: '',
+          title: info?.label ?? q.indicator,
+          unit: info?.unit ?? '',
           frequency: 'A',
           points,
           notes: [
@@ -53,11 +88,12 @@ export function imf(o: { clock?: Clock; cacheTtlMs?: number } = {}): Connector<I
               ? [`${projected} values (from ${thisYear} on) are IMF projections, not observations; the source does not label them, so they are flagged by year`]
               : []),
             'the most recent past years may also be IMF estimates; check the WEO database notes for this country',
+            ...(info ? [] : ['the WEO edition and its publication date are unknown (indicator metadata unavailable)']),
           ],
         },
         now,
       );
-      return ok(provenanceFor(result, 'IMF DataMapper (World Economic Outlook)', url, now));
+      return ok(provenanceFor(result, info?.edition ? `IMF ${info.edition}` : 'IMF DataMapper (World Economic Outlook)', url, now, info?.lastModified));
     },
   };
 }

@@ -9,12 +9,36 @@ import { bls } from '../../src/connectors/bls.js';
 import { imf } from '../../src/connectors/imf.js';
 import { oecd } from '../../src/connectors/oecd.js';
 import { worldBank } from '../../src/connectors/worldBank.js';
+import { baseRateGet } from '../../src/tools/baseRate.js';
+import { createEvidenceSearch } from '../../src/tools/evidence.js';
+import { createForecastLookup } from '../../src/tools/forecast.js';
 
 const ctx: ConnectorContext = { fetch: (url, init) => fetch(url, init), clock: systemClock };
 
 function show(name: string, r: unknown): void {
   console.log(`LIVE ${name}: ${JSON.stringify(r).slice(0, 600)}`);
 }
+
+describe('live smoke: tools (plan 03 Task 5)', { timeout: 120_000 }, () => {
+  it('forecast: US GDP growth from IMF WEO and World Bank GEP, side by side', async () => {
+    const r = await createForecastLookup(ctx)({ topic: 'gdp growth', geography: 'USA' });
+    show('forecast', r);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.data.forecasts.length + r.data.unavailable.length).toBe(2);
+  });
+
+  it('evidence: OpenAlex search returns untrusted-wrapped works', async () => {
+    const r = await createEvidenceSearch(ctx)({ query: 'restaurant survival rates' });
+    show('evidence', r);
+    expect(r.ok).toBe(true);
+  });
+
+  it('base rate: curated Eurostat cell', () => {
+    const r = baseRateGet({ referenceClass: 'coffee shop in France', metric: '3-year survival' }, systemClock);
+    show('baserate', r);
+    expect(r.ok).toBe(true);
+  });
+});
 
 describe('live smoke', { timeout: 120_000 }, () => {
   it('World Bank: US GDP', async () => {

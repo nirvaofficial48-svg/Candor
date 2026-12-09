@@ -1,0 +1,10 @@
+{
+  "eurostat-bd-size": {
+    "file": "eurostat-bd-size.json",
+    "name": "Eurostat, Business demography by size class and NACE Rev. 2 activity (bd_size), doi:10.2908/BD_SIZE",
+    "url": "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/bd_size?sizeclas=TOTAL&indic_sbs=ENT_SRVLR_BRTH_PC&indic_sbs=ENT_BRTH_NR&sinceTimePeriod=2015&lang=EN&geo=EU27_2020&geo=DE&geo=FR&geo=IT&geo=ES&geo=NL&geo=PL&geo=SE&geo=AT&geo=BE&geo=IE&geo=PT&geo=DK&geo=FI&geo=CZ&nace_r2=B-S_X_O_S94&nace_r2=C&nace_r2=F&nace_r2=G47&nace_r2=H&nace_r2=I&nace_r2=J&nace_r2=M&nace_r2=N",
+    "retrievedAt": "2026-12-10T02:45:00Z",
+    "refresh": "re-download the url above (scheduled job, plan 04); the parser reads the file as published",
+    "terms": "not audited (docs/data-source-terms.md)"
+  }
+}

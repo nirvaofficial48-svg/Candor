@@ -16,6 +16,8 @@ has to read each page in a browser and, for commercial use, a legal reviewer sho
 | BLS Public Data API | `bls` | https://www.bls.gov/developers/termsOfService.htm and https://www.bls.gov/opub/copyright-information.htm | not read (HTTP 403) | unknown (U.S. federal data is often public domain, but this is unverified for the API terms) | unknown | false / unknown |
 | FRED API | `fred` | https://fred.stlouisfed.org/docs/api/terms_of_use.html | not read (timed out) | unknown. Some FRED series are copyrighted by third parties, so per-series rules may apply. | unknown | false / unknown |
 | SEC EDGAR | `edgar` | https://www.sec.gov/search-filings/edgar-search-assistance/accessing-edgar-data | not read (HTTP 403) | unknown. Fair access needs a contact User-Agent; the 10 requests/second cap is unverified. | unknown | false / unknown |
+| Eurostat (bd_size, base rates) | `tools/baseRate` (curated file) | https://ec.europa.eu/eurostat/about-us/policies/copyright | not read | unknown (not read; believed to allow reuse with attribution, unverified) | unknown | false / unknown |
+| OpenAlex (evidence search) | `tools/evidence` | https://openalex.org/ (terms page) | not read | unknown. Keyless use shares a small free daily budget per IP. The API offered to create a key by email; not done (account creation needs the owner's OK). | unknown | false / unknown |
 
 ## Access behaviour verified live (2026-12-10)
 
@@ -46,3 +48,15 @@ These are facts about the APIs, not about their terms. Each is covered by a test
 - BLS invalid series: `NOT_FOUND`.
 
 FRED, BLS v2 and EDGAR were not run live: they need a key or contact.
+
+### Task 5 live checks (2026-12-10)
+
+`-t tools` run: **3/3 passed**.
+- Forecast, US GDP growth: IMF WEO (October 2026, published 2026-10-08) gives 2.3 for 2027. World Bank GEP (2026-06-11) gives 2.1. Both returned side by side, not averaged.
+- Evidence: OpenAlex search works keyless.
+- Base rate: "coffee shop in France", 3-year survival 44.62%, from 31,630 births in 2021; flagged "break in time series" by Eurostat.
+
+Sources tried and not usable without the owner:
+- OECD Economic Outlook: HTTP 500 on every query that day.
+- BLS business survival tables: HTTP 403 to automated clients.
+- Census Business Dynamics Statistics: now needs an API key (H6).
