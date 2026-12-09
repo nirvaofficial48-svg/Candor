@@ -65,6 +65,26 @@ describe('parseSpec', () => {
     expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/exactly 10/);
   });
 
+  it('rejects a principle wrapped onto a second line instead of silently truncating it', () => {
+    const dir = specCopy();
+    edit(dir, 'core.md', (s) => s.replace('and say which.', 'and say\n   which.'));
+    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/core\.md line \d+: unrecognized line " {3}which\."/);
+  });
+
+  it('rejects a fenced example in core.md instead of counting it as a principle', () => {
+    const dir = specCopy();
+    edit(dir, 'core.md', (s) =>
+      s.replace(/^9\. .*\n/m, '```\n9. [example] An example principle.\n```\n'),
+    );
+    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/core\.md line \d+: unrecognized line "```"/);
+  });
+
+  it('rejects a checklist line that is not a "- " bullet instead of dropping it', () => {
+    const dir = specCopy();
+    edit(dir, 'modes/startup.md', (s) => s.replace('- Unit economics', '* Unit economics'));
+    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/modes\/startup\.md line \d+: unrecognized line "\* Unit/);
+  });
+
   it('rejects a whitespace-only principle', () => {
     const dir = specCopy();
     edit(dir, 'core.md', (s) => s.replace(/^(1\. \[verdict-first\]).*$/m, '$1   '));

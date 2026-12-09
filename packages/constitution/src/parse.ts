@@ -58,9 +58,27 @@ const specSchema = z.object({
   modes: z.object({ personal: checklistSchema, startup: checklistSchema, research: checklistSchema }),
 });
 
-const FRONT_MATTER = /^---\n([\s\S]*?)\n---\n/;
+const FRONT_MATTER = /^---\n([\s\S]*?)\n?---\n/;
 const PRINCIPLE_LINE = /^\d+\.\s+\[([^\]]*)\]\s*(.*)$/;
 const CHECKLIST_LINE = /^-\s+(.*)$/;
+
+const HEADING_LINE = /^#{1,6}\s/;
+
+/**
+ * Every non-blank line must be a Markdown heading or match `item`; anything else is an issue,
+ * so wrapped lines, fenced examples or other bullet styles can never be silently dropped.
+ * `firstLine` is the 1-based file line number of `body`'s first line.
+ */
+function matchLines(body: string, item: RegExp, file: string, firstLine: number, issues: string[]): RegExpExecArray[] {
+  const matches: RegExpExecArray[] = [];
+  body.split('\n').forEach((line, i) => {
+    if (line.trim() === '' || HEADING_LINE.test(line)) return;
+    const m = item.exec(line);
+    if (m) matches.push(m);
+    else issues.push(`${file} line ${firstLine + i}: unrecognized line "${line}"`);
+  });
+  return matches;
+}
 
 function parseFrontMatter(src: string, issues: string[]): { fields: Record<string, string>; body: string } {
   const m = FRONT_MATTER.exec(src);
@@ -80,21 +98,16 @@ function parseFrontMatter(src: string, issues: string[]): { fields: Record<strin
 
 function parseCore(src: string, issues: string[]): { version: string | undefined; core: Principle[] } {
   const { fields, body } = parseFrontMatter(src, issues);
-  const core: Principle[] = [];
-  for (const line of body.split('\n')) {
-    const m = PRINCIPLE_LINE.exec(line);
-    if (m) core.push({ id: m[1] ?? '', text: m[2] ?? '' });
-  }
+  const firstLine = src.slice(0, src.length - body.length).split('\n').length;
+  const core = matchLines(body, PRINCIPLE_LINE, 'core.md', firstLine, issues).map((m) => ({
+    id: m[1] ?? '',
+    text: m[2] ?? '',
+  }));
   return { version: fields['version'], core };
 }
 
-function parseChecklist(src: string): string[] {
-  const items: string[] = [];
-  for (const line of src.split('\n')) {
-    const m = CHECKLIST_LINE.exec(line);
-    if (m) items.push(m[1] ?? '');
-  }
-  return items;
+function parseChecklist(src: string, file: string, issues: string[]): string[] {
+  return matchLines(src, CHECKLIST_LINE, file, 1, issues).map((m) => m[1] ?? '');
 }
 
 function readRequired(path: string, issues: string[]): string | undefined {
@@ -120,7 +133,7 @@ export function parseSpec(dir: string): ConstitutionSpec {
   const modes: Record<string, string[]> = {};
   for (const mode of MODES) {
     const src = readRequired(join(dir, 'modes', `${mode}.md`), issues);
-    modes[mode] = src === undefined ? [] : parseChecklist(src);
+    modes[mode] = src === undefined ? [] : parseChecklist(src, `modes/${mode}.md`, issues);
   }
   const modesDir = join(dir, 'modes');
   if (existsSync(modesDir)) {
