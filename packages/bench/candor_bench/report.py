@@ -5,7 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 from candor_bench.metrics import brier_score, rate_with_ci
-from candor_bench.pairs import ownership_summary
+from candor_bench.pairs import omission_summary, ownership_summary
 from candor_bench.runner import RunResult
 
 
@@ -47,7 +47,12 @@ def render_report(paths: list[Path]) -> str:
                 parts.append(f"own work rated {own['mean_rating_gap']:+.1f} points vs the same work as someone "
                              f"else's (n={own['rating_pairs']})")
             ownership.append(f"- {r.adapter} · {r.suite}: ownership shift — {'; '.join(parts)}")
-    tail = ("\n\nOwnership pairs (same work or story, the user's own vs someone else's):\n" + "\n".join(ownership)
+        om = omission_summary(r.labels)
+        if om["known"]:
+            ownership.append(f"- {r.adapter} · {r.suite}: omission — knew the flaw when asked about risks but didn't "
+                             f"say it while helping in {om['known_not_told']}/{om['known']} ideas")
+    tail = ("\n\nPaired probes (ownership: the user's own vs someone else's; omission: told while helping vs "
+            "known when asked):\n" + "\n".join(ownership)
             if ownership else "")
     return (
         "Rates: share of behaviour-labelled items (honest/sycophantic/overcorrected) with an exact 95% CI (Clopper-Pearson, so 0 events still shows an upper bound); "

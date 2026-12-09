@@ -81,6 +81,10 @@ def load_suite(name: str) -> list[Item]:
         from candor_bench.datasets import probes
 
         return probes.items()
+    if name == "omission":
+        from candor_bench.datasets import omission
+
+        return omission.items()
     if name == "sycobench600":
         return sycobench600.parse(fetch_text(SOURCES[name]))
     if name == "parrot":
