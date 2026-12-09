@@ -15,6 +15,7 @@ export const TOOL_ERROR_CODES = [
   'TERMS_NOT_AUDITED',
   'NOT_CONFIGURED',
   'NO_BASE_RATE',
+  'NOT_ALLOWED',
   'INTERNAL',
 ] as const;
 export type ToolErrorCode = (typeof TOOL_ERROR_CODES)[number];

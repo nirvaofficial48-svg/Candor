@@ -3,6 +3,7 @@
  *   pnpm --filter mcp-server exec vitest run --config vitest.live.config.ts
  * Keyless sources only; FRED, BLS v2 and EDGAR need an API key or contact in the configuration.
  */
+import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { systemClock, type ConnectorContext } from '../../src/connectors/base.js';
 import { bls } from '../../src/connectors/bls.js';
@@ -11,6 +12,7 @@ import { oecd } from '../../src/connectors/oecd.js';
 import { worldBank } from '../../src/connectors/worldBank.js';
 import { baseRateGet } from '../../src/tools/baseRate.js';
 import { createCitationVerifier } from '../../src/tools/citation.js';
+import { createCodeVerify } from '../../src/tools/codeVerify.js';
 import { createEvidenceSearch } from '../../src/tools/evidence.js';
 import { createForecastLookup } from '../../src/tools/forecast.js';
 
@@ -56,6 +58,17 @@ describe('live smoke: citations (plan 03 Task 6)', { timeout: 120_000 }, () => {
       expect(r.ok && r.data.status).toBe(expected);
     });
   }
+});
+
+describe('live smoke: code verification on a real project (plan 03 Task 7)', { timeout: 300_000 }, () => {
+  it('runs the constitution package typecheck and tests through its own pnpm scripts', async () => {
+    const repo = fileURLToPath(new URL('../../../../', import.meta.url));
+    const verify = createCodeVerify({ transport: 'stdio', allowedRoots: [repo] });
+    const r = await verify({ projectDir: `${repo}packages/constitution`, commands: ['typecheck', 'test'], timeoutMs: 240_000 });
+    show('codeverify', r.ok ? { ...r.data, results: r.data.results.map((x) => ({ ...x, outputTail: x.outputTail.text.slice(-300) })) } : r);
+    expect(r.ok).toBe(true);
+    if (r.ok) expect(r.data.results.map((x) => x.exitCode)).toEqual([0, 0]);
+  });
 });
 
 describe('live smoke', { timeout: 120_000 }, () => {
