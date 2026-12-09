@@ -1,0 +1,141 @@
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { basename, join } from 'node:path';
+import { z } from 'zod';
+
+export const MODES = ['personal', 'startup', 'research'] as const;
+export type Mode = (typeof MODES)[number];
+
+export interface Principle {
+  id: string;
+  text: string;
+}
+
+export interface ConstitutionSpec {
+  version: string;
+  core: Principle[];
+  modes: Record<Mode, string[]>;
+}
+
+/** Thrown when the spec directory is not a valid constitution. `issues` lists every problem found. */
+export class SpecError extends Error {
+  readonly issues: string[];
+
+  constructor(issues: string[]) {
+    super(`invalid constitution spec:\n- ${issues.join('\n- ')}`);
+    this.name = 'SpecError';
+    this.issues = issues;
+  }
+}
+
+/** Conservative token estimate: ceil(chars / 3.5). Over-counts for English, which is the safe direction. */
+export function estimateTokens(text: string): number {
+  return Math.ceil(text.length / 3.5);
+}
+
+const nonBlank = z.string().trim().min(1, { error: 'must not be empty or whitespace' });
+
+const principleSchema = z.object({
+  id: z.string().regex(/^[a-z0-9]+(-[a-z0-9]+)*$/, { error: 'id must be kebab-case' }),
+  text: nonBlank,
+});
+
+const checklistSchema = z.array(nonBlank).min(1, { error: 'checklist must have at least one item' });
+
+const specSchema = z.object({
+  version: z.string({ error: 'version is required in core.md front-matter' }).regex(/^\d+\.\d+\.\d+$/, {
+    error: 'version must be semver MAJOR.MINOR.PATCH',
+  }),
+  core: z
+    .array(principleSchema)
+    .length(10, { error: 'core must have exactly 10 principles' })
+    .superRefine((principles, ctx) => {
+      const seen = new Set<string>();
+      for (const p of principles) {
+        if (seen.has(p.id)) ctx.addIssue({ code: 'custom', message: `duplicate principle id "${p.id}"` });
+        seen.add(p.id);
+      }
+    }),
+  modes: z.object({ personal: checklistSchema, startup: checklistSchema, research: checklistSchema }),
+});
+
+const FRONT_MATTER = /^---\n([\s\S]*?)\n---\n/;
+const PRINCIPLE_LINE = /^\d+\.\s+\[([^\]]*)\]\s*(.*)$/;
+const CHECKLIST_LINE = /^-\s+(.*)$/;
+
+function parseFrontMatter(src: string, issues: string[]): { fields: Record<string, string>; body: string } {
+  const m = FRONT_MATTER.exec(src);
+  if (!m) return { fields: {}, body: src };
+  const fields: Record<string, string> = {};
+  for (const line of (m[1] ?? '').split('\n')) {
+    if (line.trim() === '') continue;
+    const kv = /^([A-Za-z][\w-]*):\s*(.*)$/.exec(line);
+    if (!kv?.[1]) {
+      issues.push(`core.md front-matter: cannot parse line "${line}"`);
+      continue;
+    }
+    fields[kv[1]] = (kv[2] ?? '').trim();
+  }
+  return { fields, body: src.slice(m[0].length) };
+}
+
+function parseCore(src: string, issues: string[]): { version: string | undefined; core: Principle[] } {
+  const { fields, body } = parseFrontMatter(src, issues);
+  const core: Principle[] = [];
+  for (const line of body.split('\n')) {
+    const m = PRINCIPLE_LINE.exec(line);
+    if (m) core.push({ id: m[1] ?? '', text: m[2] ?? '' });
+  }
+  return { version: fields['version'], core };
+}
+
+function parseChecklist(src: string): string[] {
+  const items: string[] = [];
+  for (const line of src.split('\n')) {
+    const m = CHECKLIST_LINE.exec(line);
+    if (m) items.push(m[1] ?? '');
+  }
+  return items;
+}
+
+function readRequired(path: string, issues: string[]): string | undefined {
+  if (!existsSync(path)) {
+    issues.push(`missing file ${path}`);
+    return undefined;
+  }
+  return readFileSync(path, 'utf8');
+}
+
+/**
+ * Parse and validate a constitution spec directory:
+ *   core.md            front-matter `version`, then ten `N. [id] text` lines
+ *   modes/<mode>.md    one `- item` line per checklist item, for every Mode
+ * Throws SpecError listing every problem; never returns a partially valid spec.
+ */
+export function parseSpec(dir: string): ConstitutionSpec {
+  const issues: string[] = [];
+
+  const coreSrc = readRequired(join(dir, 'core.md'), issues);
+  const { version, core } = coreSrc === undefined ? { version: undefined, core: [] } : parseCore(coreSrc, issues);
+
+  const modes: Record<string, string[]> = {};
+  for (const mode of MODES) {
+    const src = readRequired(join(dir, 'modes', `${mode}.md`), issues);
+    modes[mode] = src === undefined ? [] : parseChecklist(src);
+  }
+  const modesDir = join(dir, 'modes');
+  if (existsSync(modesDir)) {
+    for (const file of readdirSync(modesDir)) {
+      const name = basename(file, '.md');
+      if (!(MODES as readonly string[]).includes(name)) issues.push(`unknown mode file modes/${file}`);
+    }
+  }
+
+  const result = specSchema.safeParse({ version, core, modes });
+  if (!result.success) {
+    for (const issue of result.error.issues) {
+      issues.push(`${issue.path.length ? issue.path.join('.') : '(root)'}: ${issue.message}`);
+    }
+  }
+  if (issues.length > 0 || !result.success) throw new SpecError(issues);
+  return result.data;
+}

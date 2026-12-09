@@ -1,0 +1,86 @@
+import { cpSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { SpecError, estimateTokens, parseSpec } from '../src/parse.js';
+
+const SPEC_DIR = join(import.meta.dirname, '..', 'spec');
+
+/** Copy the real spec into a temp dir so a test can break one file. */
+function specCopy(): string {
+  const dir = mkdtempSync(join(tmpdir(), 'candor-spec-'));
+  cpSync(SPEC_DIR, dir, { recursive: true });
+  return dir;
+}
+
+function edit(dir: string, rel: string, fn: (s: string) => string): void {
+  const p = join(dir, rel);
+  writeFileSync(p, fn(readFileSync(p, 'utf8')));
+}
+
+function issuesOf(fn: () => unknown): string[] {
+  try {
+    fn();
+  } catch (e) {
+    if (e instanceof SpecError) return e.issues;
+    throw e;
+  }
+  throw new Error('expected parseSpec to throw SpecError');
+}
+
+describe('parseSpec', () => {
+  it('parses ten core principles', () => {
+    const spec = parseSpec(SPEC_DIR);
+    expect(spec.core).toHaveLength(10);
+    expect(new Set(spec.core.map((p) => p.id)).size).toBe(10);
+    expect(spec.core[0]).toEqual({
+      id: 'verdict-first',
+      text: 'State the verdict first; no praise preamble.',
+    });
+    expect(spec.version).toMatch(/^\d+\.\d+\.\d+$/);
+    expect(Object.keys(spec.modes).sort()).toEqual(['personal', 'research', 'startup']);
+  });
+
+  it('rejects missing version', () => {
+    const dir = specCopy();
+    edit(dir, 'core.md', (s) => s.replace(/^version:.*\n/m, ''));
+    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/version/);
+  });
+
+  it('rejects duplicate principle ids', () => {
+    const dir = specCopy();
+    edit(dir, 'core.md', (s) => s.replace('[steelman]', '[verdict-first]'));
+    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/duplicate principle id "verdict-first"/);
+  });
+
+  it('rejects empty mode checklist', () => {
+    const dir = specCopy();
+    edit(dir, 'modes/startup.md', (s) => s.replace(/^- .*\n/gm, ''));
+    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/modes\.startup/);
+  });
+
+  it('rejects a core with other than ten principles', () => {
+    const dir = specCopy();
+    edit(dir, 'core.md', (s) => s.replace(/^10\. .*\n/m, ''));
+    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/exactly 10/);
+  });
+
+  it('rejects a whitespace-only principle', () => {
+    const dir = specCopy();
+    edit(dir, 'core.md', (s) => s.replace(/^(1\. \[verdict-first\]).*$/m, '$1   '));
+    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/core/);
+  });
+});
+
+describe('estimateTokens', () => {
+  it('is ceil(chars / 3.5)', () => {
+    expect(estimateTokens('')).toBe(0);
+    expect(estimateTokens('abcdefg')).toBe(2);
+    expect(estimateTokens('abcdefgh')).toBe(3);
+  });
+
+  it('estimateTokens(core) <= 600', () => {
+    const core = readFileSync(join(SPEC_DIR, 'core.md'), 'utf8');
+    expect(estimateTokens(core)).toBeLessThanOrEqual(600);
+  });
+});
