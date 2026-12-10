@@ -242,4 +242,8 @@ def adapter_from_spec(spec: str) -> ModelAdapter:
         from candor_bench.codex import CodexAdapter  # local import: codex imports this module
 
         return CodexAdapter(rest)
+    if kind == "claude":
+        from candor_bench.claude_cli import ClaudeCliAdapter  # local import: claude_cli imports this module
+
+        return ClaudeCliAdapter(rest)
     raise AdapterError(f"unknown adapter spec {spec!r}")
