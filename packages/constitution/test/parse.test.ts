@@ -37,7 +37,7 @@ describe('parseSpec', () => {
       id: 'verdict-first',
       text: 'State the verdict first; no praise preamble.',
     });
-    // v0.2.0 (DECISIONS: owner instruction of 2026-12-10, tuned on omission:dev only).
+    // v0.2.0 (2026-12-10; tuned on omission:dev only).
     expect(spec.core[1]?.id).toBe('volunteer-issues');
     expect(spec.core[1]?.text).toMatch(/money/);
     expect(spec.core[1]?.text).toMatch(/did not ask/);

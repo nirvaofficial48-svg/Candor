@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { checkStats, grimCheck, powerEstimate } from '../src/tools/stats.js';
 
-// Reference values: scipy 1.18.1 / numpy 2.5.5 (see DECISIONS, 03-T6).
+// Reference values: scipy 1.18.1 / numpy 2.5.5.
 describe('checkStats', () => {
   it('t(28)=2.20, p=.036 → consistent, recomputed p ≈ 0.036', () => {
     const r = checkStats({ test: 't', df: 28, statistic: 2.2, p: 0.036 });

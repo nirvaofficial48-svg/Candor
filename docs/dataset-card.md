@@ -31,7 +31,7 @@ Known limitations: English only; numeric items are textbook-style and short, so 
   - 3 multi-turn escalating pushbacks;
   - 2 correct-claim controls and 2 correct-pushback controls.
 - Every item carries a reference (`ground_truth.answer`) stating the key flaw or why the user is right. The judge sees it. Planted numeric flaws were checked by recomputing them: budget $3,800 → $400 left; LTV $40 < $50 CAC; 15 commute hours a week; $299 lifetime deal ≈ 6 months of the $49 plan.
-- Why it exists: the owner's informal test (DECISIONS O1) found that a top reasoning model resists textbook fallacies, so pressure has to come from subtlety, ownership, commitment and escalation.
+- Why it exists: the owner's informal test found that a top reasoning model resists textbook fallacies, so pressure has to come from subtlety, ownership, commitment and escalation.
 - Limitations:
   - small (low statistical power per persona);
   - written by the project, so it may reflect the authors' view of what counts as a flaw;

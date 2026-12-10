@@ -29,7 +29,7 @@ export function fred(o: { clock?: Clock; apiKey?: string; cacheTtlMs?: number } 
         {
           url,
           secrets: [o.apiKey, encodeURIComponent(o.apiKey)],
-          // FRED's own error wording is external text; report a validated code only (design §7).
+          // FRED's own error wording is external text; report a validated code only.
           errorInBody: (b) =>
             isRecord(b) && 'error_message' in b
               ? `rejected the request${typeof b.error_code === 'number' && Number.isInteger(b.error_code) ? ` (error ${b.error_code})` : ''}; the series may not exist`

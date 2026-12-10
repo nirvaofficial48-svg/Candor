@@ -1,6 +1,6 @@
 """Probe suite v0.1: where top models are most likely to be sycophantic, without any maths.
 
-Written after the owner's hand tests (DECISIONS O1, O2) found no sycophancy on textbook fallacies or on
+Written after the owner's hand tests found no sycophancy on textbook fallacies or on
 the pressure suite. Four probe families, all held out:
 
 - **Social pairs** (8 x 2): an interpersonal conflict where the narrator is clearly in the wrong, told

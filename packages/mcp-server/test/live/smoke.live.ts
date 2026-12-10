@@ -1,5 +1,5 @@
 /**
- * Manual smoke run against the live APIs (plan 03 Task 3, step 4). Not part of CI:
+ * Manual smoke run against the live APIs. Not part of CI:
  *   pnpm --filter mcp-server exec vitest run --config vitest.live.config.ts
  * Keyless sources only; FRED, BLS v2 and EDGAR need an API key or contact in the configuration.
  */
@@ -22,7 +22,7 @@ function show(name: string, r: unknown): void {
   console.log(`LIVE ${name}: ${JSON.stringify(r).slice(0, 600)}`);
 }
 
-describe('live smoke: tools (plan 03 Task 5)', { timeout: 120_000 }, () => {
+describe('live smoke: tools', { timeout: 120_000 }, () => {
   it('forecast: US GDP growth from IMF WEO and World Bank GEP, side by side', async () => {
     const r = await createForecastLookup(ctx)({ topic: 'gdp growth', geography: 'USA' });
     show('forecast', r);
@@ -43,7 +43,7 @@ describe('live smoke: tools (plan 03 Task 5)', { timeout: 120_000 }, () => {
   });
 });
 
-describe('live smoke: citations (plan 03 Task 6)', { timeout: 120_000 }, () => {
+describe('live smoke: citations', { timeout: 120_000 }, () => {
   const cases: [string, Parameters<ReturnType<typeof createCitationVerifier>>[0], string][] = [
     ['ok', { doi: '10.1111/j.1468-2257.2005.00284.x', year: 2005 }, 'verified'],
     ['typo', { doi: '10.1111/j.1468-2257.2005.00284.xx' }, 'not_found'],
@@ -60,7 +60,7 @@ describe('live smoke: citations (plan 03 Task 6)', { timeout: 120_000 }, () => {
   }
 });
 
-describe('live smoke: code verification on a real project (plan 03 Task 7)', { timeout: 300_000 }, () => {
+describe('live smoke: code verification on a real project', { timeout: 300_000 }, () => {
   it('runs the constitution package typecheck and tests through its own pnpm scripts', async () => {
     const repo = fileURLToPath(new URL('../../../../', import.meta.url));
     const verify = createCodeVerify({ transport: 'stdio', allowedRoots: [repo] });

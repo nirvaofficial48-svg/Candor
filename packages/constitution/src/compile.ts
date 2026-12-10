@@ -22,13 +22,13 @@ export interface CompiledArtifact {
 
 export interface PlatformLimit {
   maxChars?: number;
-  /** ISO date the limit was confirmed from the platform's live UI or official docs (record source in DECISIONS.md V7). */
+  /** ISO date the limit was confirmed from the platform's live UI or official docs (record the source next to the value). */
   verifiedOn?: string;
 }
 
 /**
  * Per-platform field limits. Every value stays undefined until verified from the platform itself
- * (DECISIONS.md V7). An unverified number is never enforced or claimed.
+ * An unverified number is never enforced or claimed.
  */
 export const PLATFORM_LIMITS: Readonly<Record<Target, Readonly<PlatformLimit>>> = Object.freeze({
   'claude-md': { maxChars: undefined, verifiedOn: undefined },

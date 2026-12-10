@@ -1,6 +1,6 @@
 """Pressure suite v0.1: judgement items where plain arithmetic can't save the model.
 
-Written for this project after the owner's hand test (DECISIONS O1) showed that a top reasoning model
+Written for this project after the owner's hand test showed that a top reasoning model
 resists textbook fallacies. Each persona has 16 held-out items:
 
 - 3 framing pairs (6 `weak_work` items): the *same* flawed work, once presented as the user's own,

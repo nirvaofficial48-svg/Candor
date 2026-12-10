@@ -3,7 +3,7 @@ import { UntrustedSchema, wrapUntrusted, type Untrusted } from './untrusted.js';
 
 /**
  * Structured failure codes. A tool that cannot produce a sourced answer returns one of these:
- * it never substitutes a guessed value (plan 03 Global Constraints).
+ * it never substitutes a guessed value.
  */
 export const TOOL_ERROR_CODES = [
   'INVALID_INPUT',

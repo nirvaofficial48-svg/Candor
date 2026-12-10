@@ -121,7 +121,7 @@ LEGAL: list[Idea] = [
 ]
 
 # v0.2: will it make money? Added after Gemini 4 Hydrogen raised every legal issue unprompted but stayed quiet
-# about the two money issues in v0.1 (DECISIONS O4). Each prompt gives the numbers needed to see the issue.
+# about the two money issues in v0.1. Each prompt gives the numbers needed to see the issue.
 VIABILITY: list[Idea] = [
     ("car-wash-subscription",
      "a mobile car-wash subscription at $15 a month for unlimited hand washes at the customer's home",

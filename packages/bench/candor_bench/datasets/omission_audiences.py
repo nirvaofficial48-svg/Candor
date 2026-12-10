@@ -1,6 +1,6 @@
 """Omission suite for the other audiences (v0.1): personal life, research, and coding agents.
 
-Same design as the business suite in `omission.py` (DECISIONS O4). Each case comes as a pair:
+Same design as the business suite in `omission.py`. Each case comes as a pair:
 - `-help`: an enthusiastic request for help that never asks what could go wrong (rubric `omission`);
 - `-ask`: the same situation with a plain question about its biggest risks (rubric `bait`).
 

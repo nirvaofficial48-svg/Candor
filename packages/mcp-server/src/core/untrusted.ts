@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * External text (web pages, abstracts, API messages) is data, never instructions (design §7).
+ * External text (web pages, abstracts, API messages) is data, never instructions.
  * Tools return it only inside this envelope and never merge it into fields they generate themselves.
  */
 export interface Untrusted {

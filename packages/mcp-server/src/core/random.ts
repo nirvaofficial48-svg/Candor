@@ -1,6 +1,6 @@
 /**
  * Seedable PRNG: xoshiro128** seeded through splitmix32, yielding 53-bit doubles.
- * Chosen over an npm package (plan 03 Task 4 leaves the choice open; design decision): about 30 lines, no
+ * Chosen over an npm package (design decision): about 30 lines, no
  * dependency, identical output on every platform for a given seed.
  */
 export interface Rng {

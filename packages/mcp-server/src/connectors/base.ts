@@ -2,7 +2,7 @@ import { fail, ok, type ToolResult } from '../core/errors.js';
 import type { Sourced } from '../core/provenance.js';
 
 /**
- * Connector framework (plan 03 Task 2): every external data source goes through here.
+ * Connector framework: every external data source goes through here.
  * - rate limits are enforced per source;
  * - responses are cached;
  * - 429 and 5xx are retried with backoff, other 4xx are not;

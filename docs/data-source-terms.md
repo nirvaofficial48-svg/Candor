@@ -1,7 +1,7 @@
 # Data-source terms audit
 
 Every external source must be audited here before it is enabled in the **paid tier**
-(plan 03 Global Constraints; `connectorEnabled(c, 'paid')` requires `termsAudited && commercialUseAllowed === true`).
+(`connectorEnabled(c, 'paid')` requires `termsAudited && commercialUseAllowed === true`).
 The local tier (the user runs the server for themselves) may use any source.
 
 **Status on 2026-12-10: no source is audited, so none is enabled in the paid tier.** A second automated pass

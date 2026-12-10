@@ -4,7 +4,7 @@ import { PROVENANCE_KINDS, type ProvenanceKind } from '../core/provenance.js';
 import { createRng, randomSeed, type Rng } from '../core/random.js';
 
 /**
- * Monte Carlo simulation for `sim.montecarlo` (design §6.2): runway, growth and income paths, returning
+ * Monte Carlo simulation for `sim.montecarlo`: runway, growth and income paths, returning
  * percentiles, a probability of reaching a target, a sensitivity ranking, and every input's origin.
  */
 

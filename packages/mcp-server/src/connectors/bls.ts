@@ -37,7 +37,7 @@ export function bls(o: { clock?: Clock; apiKey?: string; cacheTtlMs?: number } =
       if (!r.ok) return r;
       const body = r.data;
       if (!isRecord(body)) return fail('UPSTREAM_ERROR', 'BLS returned an unexpected payload', false);
-      // BLS messages are the source's own text: passed on only as untrusted (design §7).
+      // BLS messages are the source's own text: passed on only as untrusted.
       const messages = Array.isArray(body.message) ? body.message.filter((m): m is string => typeof m === 'string' && m.trim() !== '') : [];
       const sourceNotes = messages.map((m) => wrapUntrusted(m, 'BLS message'));
       if (body.status !== 'REQUEST_SUCCEEDED') {

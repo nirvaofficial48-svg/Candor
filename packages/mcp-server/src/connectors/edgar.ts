@@ -69,7 +69,7 @@ export function edgar(o: { clock?: Clock; userAgent?: string; cacheTtlMs?: numbe
       const filings: Filing[] = [];
       let skipped = 0;
       for (let i = 0; i < n; i++) {
-        // Every field must match its documented format: these strings appear in tool output (design §7).
+        // Every field must match its documented format: these strings appear in tool output.
         const accessionNumber = acc[i];
         const formType = form[i];
         const filingDate = filed[i];

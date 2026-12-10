@@ -1,8 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Where a number came from. Every number a Candor tool returns carries at least one of these
- * (design §6.2; plan 03 Global Constraints).
+ * Where a number came from. Every number a Candor tool returns carries at least one of these.
  * - sourced: fetched from a named external source; must link to it.
  * - user: given by the user in the tool call.
  * - assumption: an assumed value the assistant must show as such.

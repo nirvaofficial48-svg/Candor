@@ -32,7 +32,7 @@ function readInfo(body: unknown, indicator: string): IndicatorInfo | null {
   const all = isRecord(body) ? body.indicators : undefined;
   const m = isRecord(all) ? all[indicator] : undefined;
   if (!isRecord(m)) return null;
-  // The edition is rebuilt from validated parts, never copied: source text is untrusted (design §7).
+  // The edition is rebuilt from validated parts, never copied: source text is untrusted.
   const ed = typeof m.source === 'string' ? /^World Economic Outlook \((January|April|July|October) ((?:19|20)\d{2})\)$/.exec(m.source.trim()) : null;
   const lm = typeof m['last-modified'] === 'string' ? /^(\d{4}-\d{2}-\d{2})(?:[ T][\d:]+)?$/.exec(m['last-modified'].trim()) : null;
   const lastModified = lm?.[1];

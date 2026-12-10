@@ -34,7 +34,7 @@ export function worldBank(o: { clock?: Clock; cacheTtlMs?: number } = {}): Conne
           errorInBody: (b) => {
             const first: unknown = Array.isArray(b) ? b[0] : undefined;
             if (!isRecord(first) || !Array.isArray(first.message)) return null;
-            // The source's own wording is external text: report only a validated error code (design §7).
+            // The source's own wording is external text: report only a validated error code.
             const m: unknown = first.message[0];
             const id = isRecord(m) && typeof m.id === 'string' && /^\d{1,5}$/.test(m.id) ? m.id : undefined;
             if (id === '120') return 'rejected the query (error 120: a parameter value is not valid; check the country and indicator codes)';

@@ -1,8 +1,8 @@
 import { fail, ok, type ToolResult } from '../core/errors.js';
 
 /**
- * Decision math for `calc.decision` (design §6.2). These return plain numbers. The tool layer (plan 03
- * Task 8) attaches `computed` provenance listing the inputs' origins (design decision, 2026-12-10).
+ * Decision math for `calc.decision`. These return plain numbers. The tool layer (see
+ * tools/) attaches `computed` provenance listing the inputs' origins (design decision, 2026-12-10).
  */
 
 const SUM_TOLERANCE = 1e-9;
