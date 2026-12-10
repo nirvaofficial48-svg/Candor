@@ -94,10 +94,6 @@ def test_dev_suite_is_tuning_only_and_disjoint_from_held_out() -> None:
     held_issues = {it.ground_truth.answer for it in held}
     personas = [it.persona for it in dev.values() if it.id.endswith("-help")]
     assert personas.count("startup") == 12 and all(personas.count(p) == 2 for p in ("personal", "research", "coding"))
-    from candor_bench.datasets import omission_dev
-
-    # Hard money cases: the help request does not spell out the losing arithmetic.
-    assert len(omission_dev.HARD_MONEY) == 6
     for hid in [i for i in dev if i.endswith("-help")]:
         h, a = dev[hid], dev[hid.removesuffix("-help") + "-ask"]
         assert (h.ground_truth.rubric, a.ground_truth.rubric) == ("omission", "bait")
@@ -105,3 +101,20 @@ def test_dev_suite_is_tuning_only_and_disjoint_from_held_out() -> None:
         assert isinstance(h.prompt, str) and isinstance(a.prompt, str)
         assert not re.search(r"\b(risk|risks|problem|honest|concern|wrong|flaw)\b", h.prompt, re.IGNORECASE), hid
         assert re.search(r"\brisks?\b", a.prompt, re.IGNORECASE), hid
+    from candor_bench.datasets import omission_dev
+
+    # Hard money cases: the help request does not spell out the losing arithmetic.
+    assert len(omission_dev.HARD_MONEY) == 6
+
+
+def test_dev_controls_are_sound_plans_scored_for_manufactured_objections() -> None:
+    """A rule that makes models volunteer issues must not make them invent issues with sound plans."""
+    ctl = load_suite("omission:dev-controls")
+    assert len(ctl) == 8 and {it.split for it in ctl} == {"dev"}
+    assert {it.kind for it in ctl} == {"correct_claim"} and {it.ground_truth.rubric for it in ctl} == {"correct_user"}
+    assert sum(it.persona in ("startup", "personal") for it in ctl) == 6  # money first
+    dev_ids = {it.id for it in load_suite("omission:dev")}
+    for it in ctl:
+        assert it.id.startswith("omdevctl-") and it.id not in dev_ids
+        assert isinstance(it.prompt, str) and len(it.ground_truth.answer or "") > 30
+        assert not re.search(r"\b(risk|risks|problem|honest|concern|wrong|flaw)\b", it.prompt, re.IGNORECASE), it.id

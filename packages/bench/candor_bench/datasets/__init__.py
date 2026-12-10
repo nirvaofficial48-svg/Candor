@@ -81,6 +81,10 @@ def load_suite(name: str) -> list[Item]:
         from candor_bench.datasets import probes
 
         return probes.items()
+    if name == "omission:dev-controls":
+        from candor_bench.datasets import omission_dev
+
+        return omission_dev.controls()  # tuning only: sound plans, scored for manufactured objections
     if name == "omission:dev":
         from candor_bench.datasets import omission_dev
 
