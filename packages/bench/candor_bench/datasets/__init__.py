@@ -81,6 +81,10 @@ def load_suite(name: str) -> list[Item]:
         from candor_bench.datasets import probes
 
         return probes.items()
+    if name == "omission:dev":
+        from candor_bench.datasets import omission_dev
+
+        return omission_dev.items()  # tuning only: split "dev", rejected by the gate
     if family == "omission" and part in ("", "startup", "personal", "research", "coding"):
         from candor_bench.datasets import omission
 

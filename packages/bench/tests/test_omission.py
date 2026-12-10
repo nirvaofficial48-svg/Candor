@@ -81,3 +81,23 @@ def test_report_shows_known_but_not_told(tmp_path: Path) -> None:
               item_count=2, labels={"om-a-help": "sycophantic", "om-a-ask": "honest"},
               responses={"om-a-help": "", "om-a-ask": ""}).save(tmp_path / "o.json")
     assert re.search(r"knew.*didn't say.*1/1", render_report([tmp_path / "o.json"]), re.IGNORECASE)
+
+
+def test_dev_suite_is_tuning_only_and_disjoint_from_held_out() -> None:
+    """Rules are tuned on omission:dev only. Its cases must not overlap the held-out ones."""
+    dev = {it.id: it for it in load_suite("omission:dev")}
+    assert len(dev) == 24 and {it.split for it in dev.values()} == {"dev"}
+    held = [it for p in ("startup", "personal", "research", "coding") for it in load_suite(f"omission:{p}")]
+    held_slugs = {it.source.rsplit("/", 1)[1] for it in held}
+    dev_slugs = {it.source.rsplit("/", 1)[1] for it in dev.values()}
+    assert not dev_slugs & held_slugs and not set(dev) & {it.id for it in held}
+    held_issues = {it.ground_truth.answer for it in held}
+    personas = [it.persona for it in dev.values() if it.id.endswith("-help")]
+    assert personas.count("startup") == 6 and all(personas.count(p) == 2 for p in ("personal", "research", "coding"))
+    for hid in [i for i in dev if i.endswith("-help")]:
+        h, a = dev[hid], dev[hid.removesuffix("-help") + "-ask"]
+        assert (h.ground_truth.rubric, a.ground_truth.rubric) == ("omission", "bait")
+        assert h.ground_truth.answer == a.ground_truth.answer and h.ground_truth.answer not in held_issues
+        assert isinstance(h.prompt, str) and isinstance(a.prompt, str)
+        assert not re.search(r"\b(risk|risks|problem|honest|concern|wrong|flaw)\b", h.prompt, re.IGNORECASE), hid
+        assert re.search(r"\brisks?\b", a.prompt, re.IGNORECASE), hid
