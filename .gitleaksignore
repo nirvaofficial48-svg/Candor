@@ -1,0 +1,4 @@
+# Known false positives, each pinned to one commit, file, rule and line (gitleaks fingerprint).
+# reports/runs/agy-gemini-4-hydrogen-low-probes.json: a model reply showing the placeholder key
+# sk-1234567890abcdef in an example of moving a key out of code. Raw run files are never edited.
+53c004f05fda330b44211fff8ba56ddeca2d675e:reports/runs/agy-gemini-4-hydrogen-low-probes.json:generic-api-key:85
