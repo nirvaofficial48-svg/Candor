@@ -10,7 +10,7 @@
 
 **Baselines:**
 - The `omission:coding` and `probes` baselines used here are the versions committed on 2026-12-10 with the personal, research and coding results.
-- A later change to those two suites' prompts (it added a note that no repository is attached), so later runs of them use fresh baselines.
+- A later change added a note to those two suites' prompts saying that no repository is attached, so later runs of them use fresh baselines.
 
 ## Results (judge labels)
 

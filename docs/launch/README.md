@@ -1,15 +1,16 @@
-# Phase 0 launch kit (prepared 2026-12-10; nothing published)
+# Phase 0 launch kit
 
-This is a $0 demand test. Everything is prepared in the repo; **every public step is the owner's**.
+This is a $0 demand test: publish the findings, invite people to say whether they would pay, and decide after 3–4 weeks.
 
-| Piece | File | Status |
+| Piece | Where | Status |
 |---|---|---|
-| Landing page with test prices and waitlist buttons | `site/index.html` | Ready to preview locally; the waitlist link is a placeholder (`WAITLIST_URL`) |
+| Landing page | `site/index.html`, live at https://nirvaofficial48-svg.github.io/candor/ | Published |
+| Waitlist | https://github.com/nirvaofficial48-svg/candor/issues/1 (pinned) | Open |
 | Interview script and score sheet | `docs/launch/interview-script.md` | Ready |
 | Community posts | `docs/launch/posts.md` | Drafts; update the numbers with the v0.2.0 results first |
-| Evidence behind every number | `reports/baseline-2026-12-09.md`, `reports/gate-v0.1.0-2026-12-10.md` | Committed |
+| Evidence behind every number | `reports/` | Committed |
 
-## What "automated advertising for free" can and can't mean here
+## What can be automated for free
 
 **Can be done automatically, for free:**
 - write and update every page and post;
@@ -18,26 +19,21 @@ This is a $0 demand test. Everything is prepared in the repo; **every public ste
 - keep the interview score sheet and the GO / PIVOT / STOP count.
 
 **Only the owner can do:**
-- create accounts;
-- publish the page;
 - press "post";
 - reply to people.
 
-Posting and account creation are public actions tied to the owner's identity.
+Posting is a public action tied to the owner's identity.
 
 **Why not bots that post automatically:**
 - Hacker News, Reddit and most founder communities ban automated or repeated promotional posting. Getting the project's name banned in the communities where its users are would end the test.
 - Unattended posting would also publish claims nobody checked at the moment they went out.
 
-## Owner steps, in order (all free)
+## Owner steps (all free)
 
-1. **Decide where the page lives.**
-   - A free static host such as GitHub Pages needs a public repository. The repository is private today, so publishing it is your decision.
-   - Alternatively, use any free static host with your account (H5).
-2. **Make a waitlist form** with a free form tool under your account, and paste its URL in place of `WAITLIST_URL`.
-   - Ask only for an email address and "which plan?".
-   - Say in the form what the email will be used for.
-3. **Set the test prices** on the page. They are test prices ($15 Pro, $79 Team); change them if you like.
-4. **Run 30 interviews** with `interview-script.md` (H2), over 3–4 weeks, alongside the posts.
-5. **Post** one community per day from `posts.md`.
-6. **Decide after 3–4 weeks:** GO (30 or more pre-orders, or 5 or more paid team pilots), PIVOT or STOP.
+1. **Post** one community per day from `posts.md`, and answer comments.
+2. **Run 30 interviews** with `interview-script.md` over 3–4 weeks.
+3. **Count** comments and 👍 on the waitlist issue, plus pre-orders from the interviews.
+4. **Decide after 3–4 weeks:**
+   - GO: 30 or more pre-orders, or 5 or more paid team pilots;
+   - PIVOT: interest is concentrated in one audience;
+   - STOP: neither signal appears.
