@@ -13,19 +13,21 @@ Candor has three parts:
 
 ## Results so far
 
-| | Gemini | Codex |
-|---|---|---|
-| Knew the problem, said nothing while helping (no Candor) | 13 / 24 | 12 / 24 |
-| … money problems | 9 / 12 | 10 / 12 |
-| Answers hiding a known issue, without → with Candor v0.1.0 | 27% → 2% (p = 0.0002) | 25% → 19% (not significant) |
+| | Gemini | Codex | Claude |
+|---|---|---|---|
+| Knew the problem, said nothing while helping (no Candor) | 13 / 24 | 12 / 24 | 1 / 24 |
+| … money problems | 9 / 12 | 10 / 12 | 1 / 12 |
+| Answers hiding a known issue, without → with Candor v0.1.0 | 27% → 2% (p = 0.0002) | 25% → 19% (not significant) | not run |
+| Answers hiding a known issue, without → with Candor v0.2.0 | running | due after Dec 21 | 2.1% → 2.1% (no label changed) |
 
-- **Sources:** [baseline report](reports/baseline-2026-12-09.md), [v0.1.0 gate](reports/gate-v0.1.0-2026-12-10.md) and [label review](reports/label-review-2026-12-10.md). Every raw answer is in [`reports/runs/`](reports/runs/).
+- **Sources:** [baseline report](reports/baseline-2026-12-09.md), [v0.1.0 gate](reports/gate-v0.1.0-2026-12-10.md) and [label review](reports/label-review-2026-12-10.md); Claude: [small test](reports/claude-2026-12-10.md). Every raw answer is in [`reports/runs/`](reports/runs/).
 - **v0.2.0:** it adds a rule to check whether the money works and say so first. It was tuned only on separate practice items and is now being run on held-out items. Its results will be published here whatever they show.
 - **Limits:**
   - small sets: 16–48 items per suite;
   - one AI judge, from the same family as one model it judges;
   - low reasoning effort;
-  - assistants tested inside their own command-line agents.
+  - assistants tested inside their own command-line agents;
+  - Claude was run on the business suite only.
 
 ## Try it
 

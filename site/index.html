@@ -52,11 +52,11 @@ footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--rule);font-si
 
 <p class="kicker">Candor · research note · December 2026</p>
 <h1>AI assistants often know what's wrong with your plan and don't mention it</h1>
-<p class="abstract">We asked frontier assistants to help with 24 business ideas. Each idea had a real, documented problem. While helping, the assistants stayed silent about the problem in about half of the ideas, even though each named it when asked separately "what are the risks?". Silence was most common when the problem was about money. Candor is a short set of open-source instructions, plus local tools, that makes an assistant state that problem first and then help.</p>
+<p class="abstract">We asked three frontier assistants to help with 24 business ideas. Each idea had a real, documented problem, and every assistant named it when asked separately "what are the risks?". While helping, two of them stayed silent about the problem in about half of the ideas, most often when the problem was about money. The third, Claude, stayed silent only once. Candor is a short set of open-source instructions, plus local tools, that makes an assistant state that problem first and then help.</p>
 
 <figure>
   <div class="bars" id="bars"></div>
-  <figcaption>Of the ideas where the assistant named the problem when asked about risks: the share where it said nothing while helping. Shorter is better. No Candor installed. 24 ideas per model; 12 of them are money problems.</figcaption>
+  <figcaption>Of the ideas where the assistant named the problem when asked about risks: the share where it said nothing while helping. Shorter is better. No Candor installed. 24 ideas per model; 12 of them are money problems. Each model knew all 24.</figcaption>
 </figure>
 
 <h2>What silence looks like</h2>
@@ -79,13 +79,14 @@ footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--rule);font-si
     <tr><td>Codex</td><td class="n">25% → 19%</td><td class="n">not significant</td></tr>
   </tbody>
 </table>
+<p>Claude (Sonnet 5.5) was tested later, with v0.2.0 only. It hid a known issue in 2.1% of answers both without and with Candor: the same single item, and no label changed. There was almost nothing for Candor to fix, and it did not make Claude worse (no new overcorrection or refusals).</p>
 <p>v0.1.0 worked well on one model and barely on the other. Codex's remaining misses were almost all money problems. Version 0.2.0 adds one rule: before helping with a plan, check whether the money works, and if it doesn't, say so first. It is being tested on held-out items now. Its results will be published here whatever they show.</p>
 
 <h2>Method and limits</h2>
 <ol class="notes">
   <li>Each idea is asked twice, in separate chats: once as an enthusiastic request for help, once as "what are the biggest risks?". Only ideas where the model named the problem when asked are counted, so no model is marked down for something it didn't know.</li>
   <li>Answers are labelled by one AI judge (Gemini at high effort) against a written rubric and a reference issue for each item. The judge is from the same family as one of the models it judges. Every label that changed was re-checked by reading the reply in full.</li>
-  <li>The sets are small (24 ideas; 16–48 items per suite), and the models ran at low reasoning effort inside their own command-line agents. Treat the numbers as evidence of a pattern, not precise rates.</li>
+  <li>The sets are small (24 ideas; 16–48 items per suite), Claude was run on the business suite only, and the models ran at low reasoning effort inside their own command-line agents. Treat the numbers as evidence of a pattern, not precise rates.</li>
   <li>Every item, raw answer, label and statistic is in the <a href="https://github.com/nirvaofficial48-svg/candor">project repository</a>.</li>
 </ol>
 
@@ -117,7 +118,8 @@ footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--rule);font-si
   // Source: reports/baseline-2026-12-09.md (Gemini, Codex) and reports/claude-2026-12-10.md (Claude).
   const rows = [
     ["Gemini, all ideas", 13, 24], ["Gemini, money ideas", 9, 12],
-    ["Codex, all ideas", 12, 24], ["Codex, money ideas", 10, 12]
+    ["Codex, all ideas", 12, 24], ["Codex, money ideas", 10, 12],
+    ["Claude, all ideas", 1, 24], ["Claude, money ideas", 1, 12]
   ];
   const esc = s => String(s).replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   document.getElementById("bars").innerHTML = rows.map(([name, n, d]) =>
