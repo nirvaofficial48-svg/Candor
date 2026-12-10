@@ -1,3 +1,4 @@
+#!/usr/bin/env node
 import { delimiter, isAbsolute } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { StdioServerTransport } from '@modelcontextprotocol/server/stdio';
