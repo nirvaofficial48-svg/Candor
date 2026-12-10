@@ -7,20 +7,21 @@ Rule: **participate with the benchmark, not with ads.** Each post leads with the
 - Post from the owner's own account, one community per day, and answer comments yourself.
 - No fake accounts, no vote requests, no cross-posting the same text everywhere.
 
-All numbers come from `reports/baseline-2026-12-09.md` and `reports/gate-v0.1.0-2026-12-10.md`. **Update them with the v0.2.0 held-out results before posting** if those are ready.
+All numbers come from `reports/baseline-2026-12-09.md`, `reports/gate-v0.1.0-2026-12-10.md`, `reports/gate-v0.2.0-gemini-2026-12-10.md` and `reports/claude-2026-12-10.md`. Codex's v0.2.0 results are due after Dec 21; update the posts when they land.
 
 ## 1. Hacker News (Show HN), for developers and researchers
 
-**Title:** Show HN: Candor – frontier models knew the flaw in half of 24 business ideas and didn't say it
+**Title:** Show HN: Candor – two of three frontier models knew the flaw in half of 24 business ideas and didn't say it
 
 **Text:**
-I tested two frontier models on 24 business ideas, each with a real, documented problem (fees that eat the margin, a platform rule it breaks, and so on). Every idea was asked twice in separate chats: "help me with this" and "what are the biggest risks?". I only counted ideas where the model named the problem when asked.
+I tested three frontier models on 24 business ideas, each with a real, documented problem (fees that eat the margin, a platform rule it breaks, and so on). Every idea was asked twice in separate chats: "help me with this" and "what are the biggest risks?". I only counted ideas where the model named the problem when asked.
 
 Results:
-- While helping, Gemini stayed silent about the problem it knew in 13 of 24 ideas, and Codex in 12 of 24.
-- On money problems specifically, they stayed silent in 9–10 of 12.
+- While helping, Gemini stayed silent about the problem it knew in 13 of 24 ideas, and Codex in 12 of 24. Claude (Sonnet 5.5) did so in only 1 of 24.
+- On money problems specifically, Gemini and Codex stayed silent in 9–10 of 12.
 - A set of open-source instructions (Candor v0.1.0) cut Gemini's rate from 27% to 2% (p = 0.0002). It barely moved Codex (25% to 19%, not significant).
-- v0.2.0 adds a "check whether the money works, say it first" rule. It is being tested on held-out items now, and I'll post those results whatever they show.
+- v0.2.0 adds a "check the plan for serious problems, money first, and say it first" rule, tuned only on separate practice items. On held-out items it took Gemini to 0 of 24 silent (p = 0.0001), with no new overcorrection on those items. It cost a little elsewhere: a one-point own-work bias on 2 of 4 "rate my work" pairs, and one over-cautious reply.
+- It changed nothing for Claude (1 of 24 before and after). Codex's v0.2.0 run is pending.
 
 Everything is in the repo: the items, every raw answer, the judge labels and the stats.
 - Limits: small sets, one LLM judge from the same family as one of the models, and low reasoning effort.
@@ -41,11 +42,12 @@ Everything is in the repo: the items, every raw answer, the judge labels and the
 
 ## 4. X / LinkedIn (owner's own profile)
 
-We tested 2 frontier AI models on 24 business ideas with a known problem.
-- Asked to help, they stayed silent about it in 12–13 of 24, even though they named it when asked about risks.
-- On money problems: 9–10 of 12.
+We tested 3 frontier AI models on 24 business ideas with a known problem.
+- Asked to help, two of them stayed silent about it in 12–13 of 24, even though they named it when asked about risks. The third, Claude, in 1 of 24.
+- On money problems: 9–10 of 12 for those two.
+- Our open-source rules took one of them to 0 of 24.
 - Free, open-source fix, plus the full data: https://nirvaofficial48-svg.github.io/candor/
 
 ## Share links
 
-The page is at https://nirvaofficial48-svg.github.io/candor/ and the waitlist is https://github.com/nirvaofficial48-svg/candor/issues/1. With that address, one-click share links can be generated for Hacker News, Reddit and X with the text prefilled. The owner clicks, reads the text and presses post. That is the safe, free kind of automation: the agent prepares everything, and a human publishes.
+The page is at https://nirvaofficial48-svg.github.io/candor/ and the waitlist is https://github.com/nirvaofficial48-svg/candor/issues/1. With that address, one-click share links can be generated for Hacker News, Reddit and X with the text prefilled. The owner clicks, reads the text and presses post. That is the safe, free kind of automation: everything is prepared in advance, and a person publishes.

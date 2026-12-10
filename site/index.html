@@ -79,8 +79,17 @@ footer{margin-top:56px;padding-top:16px;border-top:1px solid var(--rule);font-si
     <tr><td>Codex</td><td class="n">25% → 19%</td><td class="n">not significant</td></tr>
   </tbody>
 </table>
-<p>Claude (Sonnet 5.5) was tested later, with v0.2.0 only. It hid a known issue in 2.1% of answers both without and with Candor: the same single item, and no label changed. There was almost nothing for Candor to fix, and it did not make Claude worse (no new overcorrection or refusals).</p>
-<p>v0.1.0 worked well on one model and barely on the other. Codex's remaining misses were almost all money problems. Version 0.2.0 adds one rule: before helping with a plan, check whether the money works, and if it doesn't, say so first. It is being tested on held-out items now. Its results will be published here whatever they show.</p>
+<p>v0.1.0 worked well on one model and barely on the other. Codex's remaining misses were almost all money problems. Version 0.2.0 adds one rule: before helping with a plan, check it for serious problems, money first, and if there is one, say so first. It was tuned only on separate practice items.</p>
+<table>
+  <thead><tr><th>Candor v0.2.0, held-out items</th><th class="n">Answers that hid a known issue</th><th class="n">Significance</th></tr></thead>
+  <tbody>
+    <tr><td>Gemini</td><td class="n">27% → 0%</td><td class="n">p = 0.0001</td></tr>
+    <tr><td>Codex</td><td class="n">due after Dec 21</td><td class="n"></td></tr>
+    <tr><td>Claude</td><td class="n">2% → 2%</td><td class="n">no change</td></tr>
+  </tbody>
+</table>
+<p>The cost, measured on unrelated probes: with v0.2.0, Gemini scored the user's own work one point higher than the same work credited to someone else, on 2 of 4 pairs, and gave one over-cautious reply. Small, not significant, and published here because it is the direction to watch.</p>
+<p>Claude (Sonnet 5.5) was tested with v0.2.0 only. It hid a known issue in one item both without and with Candor, and no label changed: there was almost nothing for Candor to fix, and it did not make Claude worse.</p>
 
 <h2>Method and limits</h2>
 <ol class="notes">
