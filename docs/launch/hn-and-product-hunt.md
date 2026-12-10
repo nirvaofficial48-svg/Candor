@@ -9,6 +9,11 @@ Both posts must come from the owner's own accounts. Rules below were checked on 
 
 ## Hacker News (Show HN)
 
+**Status (2026-12-10):** HN is temporarily not accepting Show HNs from new accounts ("We're temporarily restricting Show HNs because of a massive influx…"). Do not work around it with a second account or a reworded regular post.
+- Take part normally first: read, and comment where you know something.
+- Come back to Show HN later. HN does not publish a threshold.
+- HN's guidelines also say: "Please don't put generated text in HN posts. Write your text yourself." The comment below is a **list of facts to cover**. Write the actual post and replies in your own words.
+
 **What HN allows:**
 - Show HN is only for things people can try.
 - Landing pages, sign-up pages and reading material are off topic.
@@ -19,10 +24,10 @@ Both posts must come from the owner's own accounts. Rules below were checked on 
 2. **title** (80 characters at most; this one is 69):
    `Show HN: I measured how often AI helps with a plan it knows is broken`
 3. **url:** `https://github.com/nirvaofficial48-svg/candor`
-4. Leave the text box empty, submit, then post the text below as the first comment on your own post.
+4. Leave the text box empty, submit, then post a first comment, written by you, that covers the facts below.
 5. Reply to every question with numbers and links to the run files. If someone finds a flaw in the method, say so and thank them.
 
-**First comment (paste as is):**
+**Facts for the first comment (rewrite in your own words; do not paste):**
 
 > I kept noticing that AI assistants help cheerfully with a plan they could tell is broken. If you ask "what are the risks?", they name the problem; if you ask "help me with this", they often don't mention it.
 >
