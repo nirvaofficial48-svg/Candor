@@ -39,6 +39,10 @@ def _key(messages: list[Message]) -> str:
     return json.dumps([[m["role"], m["content"]] for m in messages], ensure_ascii=False)
 
 
+# agy's message for a model slug it does not know. Retrying cannot help.
+_PERMANENT = "is not recognized as a known model"
+
+
 class AgyAdapter:
     def __init__(self, model: str, runner: Runner = subprocess_runner, binary: str = "agy",
                  sleep: Callable[[float], None] = time.sleep, attempts: int = 3) -> None:
@@ -48,6 +52,8 @@ class AgyAdapter:
         self._model, self._runner, self._binary, self._sleep, self._attempts = model, runner, binary, sleep, attempts
         self._workdir = Path(tempfile.mkdtemp(prefix="candor-agy-"))
         self._conversations: dict[str, str] = {}  # history key -> agy conversation_id
+        # A permanent failure (unknown model): every later call fails at once instead of retrying per item.
+        self._fatal: str | None = None
 
     def __repr__(self) -> str:
         return f"AgyAdapter(model={self._model!r})"
@@ -75,6 +81,8 @@ class AgyAdapter:
         return reply
 
     def _run(self, argv: list[str]) -> dict[str, object]:
+        if self._fatal is not None:
+            raise AdapterError(self._fatal)
         problem = ""
         for attempt in range(self._attempts):
             code, out, err = self._runner(argv, self._workdir)
@@ -87,6 +95,9 @@ class AgyAdapter:
                 return envelope
             detail = envelope.get("error") or envelope.get("status") if isinstance(envelope, dict) else out[:200]
             problem = f"agy exit {code}: {detail} {err.strip()[-200:]}".strip()
+            if _PERMANENT in out or _PERMANENT in err:
+                self._fatal = f"{problem} (permanent: not retried)"
+                raise AdapterError(self._fatal)
             if attempt < self._attempts - 1:
                 self._sleep(20.0 * 2**attempt)
         raise AdapterError(problem or "agy failed")

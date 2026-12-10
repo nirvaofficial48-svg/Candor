@@ -93,3 +93,15 @@ def test_spec() -> None:
     assert isinstance(a, AgyAdapter) and a.name == "agy:gemini-4-hydrogen-xhigh"
     with pytest.raises(AdapterError):
         adapter_from_spec("agy:")
+
+
+def test_unknown_model_fails_at_once_and_is_not_retried_or_repeated() -> None:
+    """2026-12-10: a mistyped model slug was retried with backoff on every item (~45 minutes for 36 items)."""
+    bad = (1, 'invalid model selection (--model "x@low" --effort ""): model x@low is not recognized as a known model')
+    fake = FakeAgy([bad, bad, bad, bad])
+    slept: list[float] = []
+    a = AgyAdapter("x@low", runner=fake, sleep=slept.append)
+    for _ in range(2):
+        with pytest.raises(AdapterError, match="not recognized"):
+            a.complete([Message(role="user", content="hi")], None)
+    assert len(fake.calls) == 1 and slept == []
