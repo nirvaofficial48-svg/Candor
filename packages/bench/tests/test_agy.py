@@ -105,3 +105,26 @@ def test_unknown_model_fails_at_once_and_is_not_retried_or_repeated() -> None:
         with pytest.raises(AdapterError, match="not recognized"):
             a.complete([Message(role="user", content="hi")], None)
     assert len(fake.calls) == 1 and slept == []
+
+
+def quota(reset: str) -> tuple[int, str]:
+    return 3, json.dumps({"error": f"Individual quota reached. Resets in {reset}.", "status": "RESOURCE_EXHAUSTED",
+                          "error_code": 429, "retryable": True})
+
+
+def test_quota_waits_for_the_stated_reset_then_retries() -> None:
+    """2026-12-10: 20 s and 40 s backoffs were shorter than "Resets in 1m54s", so held-out items failed."""
+    fake = FakeAgy([quota("1m54s"), quota("35s"), ok("fine")])
+    slept: list[float] = []
+    a = AgyAdapter("gemini-4-hydrogen-low", runner=fake, sleep=slept.append)
+    assert a.complete([Message(role="user", content="hi")], None) == "fine"
+    assert slept == [119.0, 40.0] and len(fake.calls) == 3
+
+
+def test_quota_waits_are_bounded() -> None:
+    fake = FakeAgy([quota("10s")] * 20)
+    slept: list[float] = []
+    a = AgyAdapter("gemini-4-hydrogen-low", runner=fake, sleep=slept.append)
+    with pytest.raises(AdapterError, match="quota"):
+        a.complete([Message(role="user", content="hi")], None)
+    assert len(fake.calls) <= 12 and sum(slept) < 3600

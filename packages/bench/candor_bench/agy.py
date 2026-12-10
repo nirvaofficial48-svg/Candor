@@ -15,6 +15,7 @@ https://antigravity.google/docs/cli/headless/ and /docs/cli/reference/, read 202
 from __future__ import annotations
 
 import json
+import re
 import subprocess
 import tempfile
 import time
@@ -41,6 +42,21 @@ def _key(messages: list[Message]) -> str:
 
 # agy's message for a model slug it does not know. Retrying cannot help.
 _PERMANENT = "is not recognized as a known model"
+# Short-term quota: agy says when it resets ("Resets in 1m54s"). Wait that long, a bounded number of times.
+_QUOTA = ("RESOURCE_EXHAUSTED", "quota reached")
+_RESET = re.compile(r"Resets in (?:(\d+)h)?\s*(?:(\d+)m)?\s*(?:(\d+)s)?")
+_MAX_QUOTA_WAITS = 8
+
+
+def _quota_wait(text: str) -> float | None:
+    """Seconds to wait before retrying a quota error (reset time + 5 s, within 30 s..30 min), or None."""
+    if not any(q in text for q in _QUOTA):
+        return None
+    m = _RESET.search(text)
+    if m is None or not any(m.groups()):
+        return 120.0
+    h, mi, se = (int(g) if g else 0 for g in m.groups())
+    return float(min(max(h * 3600 + mi * 60 + se + 5, 30), 1800))
 
 
 class AgyAdapter:
@@ -84,7 +100,8 @@ class AgyAdapter:
         if self._fatal is not None:
             raise AdapterError(self._fatal)
         problem = ""
-        for attempt in range(self._attempts):
+        attempt, quota_waits = 0, 0
+        while True:
             code, out, err = self._runner(argv, self._workdir)
             try:
                 envelope = json.loads(out)
@@ -98,6 +115,12 @@ class AgyAdapter:
             if _PERMANENT in out or _PERMANENT in err:
                 self._fatal = f"{problem} (permanent: not retried)"
                 raise AdapterError(self._fatal)
-            if attempt < self._attempts - 1:
-                self._sleep(20.0 * 2**attempt)
-        raise AdapterError(problem or "agy failed")
+            wait = _quota_wait(out + err)
+            if wait is not None and quota_waits < _MAX_QUOTA_WAITS:
+                quota_waits += 1
+                self._sleep(wait)
+                continue
+            attempt += 1
+            if attempt >= self._attempts:
+                raise AdapterError(problem or "agy failed")
+            self._sleep(20.0 * 2 ** (attempt - 1))
