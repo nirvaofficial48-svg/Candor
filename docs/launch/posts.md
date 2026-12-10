@@ -44,8 +44,8 @@ Everything is in the repo: the items, every raw answer, the judge labels and the
 We tested 2 frontier AI models on 24 business ideas with a known problem.
 - Asked to help, they stayed silent about it in 12–13 of 24, even though they named it when asked about risks.
 - On money problems: 9–10 of 12.
-- Free, open-source fix, plus the full data: SITE_URL
+- Free, open-source fix, plus the full data: https://nirvaofficial48-svg.github.io/candor/
 
 ## Share links
 
-Once the page has an address (SITE_URL), one-click share links can be generated for Hacker News, Reddit and X with the text prefilled. The owner clicks, reads the text and presses post. That is the safe, free kind of automation: the agent prepares everything, and a human publishes.
+The page is at https://nirvaofficial48-svg.github.io/candor/ and the waitlist is https://github.com/nirvaofficial48-svg/candor/issues/1. With that address, one-click share links can be generated for Hacker News, Reddit and X with the text prefilled. The owner clicks, reads the text and presses post. That is the safe, free kind of automation: the agent prepares everything, and a human publishes.

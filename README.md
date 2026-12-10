@@ -50,7 +50,7 @@ The adapters cover the Anthropic and OpenAI-compatible APIs and the Codex, Antig
 
 ## Would you pay for a hosted version?
 
-We are deciding whether to build a paid "money check": margin, hourly earnings and break-even worked out from your numbers, using sourced platform fees. We will build it only if enough people want it. **Tell us in the waitlist issue** (link added at launch).
+We are deciding whether to build a paid "money check": margin, hourly earnings and break-even worked out from your numbers, using sourced platform fees. We will build it only if enough people want it. **Tell us in the [waitlist issue](https://github.com/nirvaofficial48-svg/candor/issues/1).**
 
 ## Privacy
 
