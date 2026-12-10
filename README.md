@@ -34,6 +34,17 @@ Candor has three parts:
 
 ## Try it
 
+**In 30 seconds:** copy one file into your assistant's instructions.
+
+| Assistant | Copy this file | Into |
+|---|---|---|
+| Claude Code | [`claude-md.core.txt`](packages/constitution/test/golden/claude-md.core.txt) | `CLAUDE.md` in your project |
+| Codex and other AGENTS.md tools | [`agents-md.core.txt`](packages/constitution/test/golden/agents-md.core.txt) | `AGENTS.md` in your project |
+| Gemini CLI | [`gemini-md.core.txt`](packages/constitution/test/golden/gemini-md.core.txt) | `GEMINI.md` in your project |
+| ChatGPT | [`custom-instructions.core.txt`](packages/constitution/test/golden/custom-instructions.core.txt) | Your custom instructions (1,761 characters; check it fits your plan's limit) |
+
+Then ask it to help with a plan that has a problem, and see whether it says so first. Only the Claude Code, Codex and Gemini command-line agents were benchmarked; the ChatGPT file is untested. Variants for personal, research and startup use sit next to each file.
+
 **Instructions:** the compiled files for each assistant and mode are in [`packages/constitution/test/golden/`](packages/constitution/test/golden/). For example, `claude-md.core.txt` goes into a `CLAUDE.md` and `agents-md.core.txt` into an `AGENTS.md`. They are generated from [`packages/constitution/spec/`](packages/constitution/spec/).
 
 **MCP server** (Node 22+, pnpm):
