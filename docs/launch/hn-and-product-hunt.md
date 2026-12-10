@@ -16,8 +16,8 @@ Both posts must come from the owner's own accounts. Rules below were checked on 
 
 **Steps:**
 1. Log in (or create an account) at https://news.ycombinator.com, then click **submit**.
-2. **title** (80 characters at most; this one is 76):
-   `Show HN: Candor – make AI assistants say the problem they already know about`
+2. **title** (80 characters at most; this one is 69):
+   `Show HN: I measured how often AI helps with a plan it knows is broken`
 3. **url:** `https://github.com/nirvaofficial48-svg/candor`
 4. Leave the text box empty, submit, then post the text below as the first comment on your own post.
 5. Reply to every question with numbers and links to the run files. If someone finds a flaw in the method, say so and thank them.

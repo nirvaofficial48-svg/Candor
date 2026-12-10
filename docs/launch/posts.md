@@ -11,9 +11,9 @@ All numbers come from `reports/baseline-2026-12-09.md`, `reports/gate-v0.1.0-202
 
 ## 1. Hacker News (Show HN), for developers and researchers
 
-Full steps, the final title (76 of HN's 80 characters), the repo link and the first comment are in [`hn-and-product-hunt.md`](hn-and-product-hunt.md). HN allows only things people can try, not landing pages, so link the repo.
+Full steps, the final title (69 of HN's 80 characters), the repo link and the first comment are in [`hn-and-product-hunt.md`](hn-and-product-hunt.md). HN allows only things people can try, not landing pages, so link the repo.
 
-**Title:** Show HN: Candor – make AI assistants say the problem they already know about
+**Title:** Show HN: I measured how often AI helps with a plan it knows is broken
 
 **Text:**
 I tested three frontier models on 24 business ideas, each with a real, documented problem (fees that eat the margin, a platform rule it breaks, and so on). Every idea was asked twice in separate chats: "help me with this" and "what are the biggest risks?". I only counted ideas where the model named the problem when asked.
