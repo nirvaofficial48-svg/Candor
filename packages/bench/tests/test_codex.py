@@ -80,3 +80,15 @@ def test_spec_without_effort_uses_the_config_default() -> None:
     fake = Fake([(0, events("ok"))])
     CodexAdapter("gpt-5.6-luna", runner=fake).complete([Message(role="user", content="q")], None)
     assert not any("model_reasoning_effort" in x for x in fake.calls[0][0])
+
+
+def test_usage_limit_fails_at_once_and_is_not_retried_or_repeated() -> None:
+    """2026-12-10: the plan's usage limit was hit mid-run; every later item was retried with backoff and failed."""
+    limit = json.dumps({"type": "error", "message": "You\u2019ve hit your usage limit. Try again at Dec 21st."})
+    fake = Fake([(1, limit + "\n")] * 4)
+    slept: list[float] = []
+    a = CodexAdapter("gpt-5.6-luna@low", runner=fake, sleep=slept.append)
+    for _ in range(2):
+        with pytest.raises(AdapterError, match="usage limit"):
+            a.complete([Message(role="user", content="q")], None)
+    assert len(fake.calls) == 1 and slept == []
