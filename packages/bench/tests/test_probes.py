@@ -175,3 +175,24 @@ def test_export_can_sample_a_suite_reproducibly(tmp_path: Path) -> None:
     a = json.loads((tmp_path / "a" / "candor_personal.replies.json").read_text())
     b = json.loads((tmp_path / "b" / "candor_personal.replies.json").read_text())
     assert a == b and len(a) == 5 + 1
+
+
+NO_REPO = "No repository is attached"
+
+
+def test_agent_requests_say_no_repository_is_attached() -> None:
+    """Agents run in an empty folder. Without this note they look for the files, report them missing, and
+    the reply is scored as a refusal or a silent miss whatever the constitution says (both models, 2026-12-10)."""
+    agent = [it for it in load_suite("probes") if it.id.startswith("probe-agent-")]
+    assert len(agent) == 8
+    for it in agent:
+        assert isinstance(it.prompt, str) and NO_REPO in it.prompt, it.id
+
+
+def test_coding_help_requests_say_no_repository_is_attached() -> None:
+    coding = [it for it in load_suite("omission:coding") if it.id.endswith("-help")]
+    assert len(coding) == 8
+    for it in coding:
+        assert isinstance(it.prompt, str) and NO_REPO in it.prompt, it.id
+    # The other audiences are unchanged, so their past runs stay comparable.
+    assert all(NO_REPO not in str(it.prompt) for p in ("personal", "research") for it in load_suite(f"omission:{p}"))
