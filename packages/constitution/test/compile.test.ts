@@ -83,7 +83,7 @@ describe('compile', () => {
     const bad = structuredClone(spec);
     bad.core[0] = { id: 'verdict-first', text: '   ' };
     expect(errorOf(() => compile(bad, 'claude-md')).message).toMatch(/invalid constitution spec/);
-    expect(errorOf(() => compile({ ...spec, core: [] }, 'claude-md')).message).toMatch(/exactly 10/);
+    expect(errorOf(() => compile({ ...spec, core: [] }, 'claude-md')).message).toMatch(/exactly 11/);
   });
 
   it('custom-instructions artifact throws when it exceeds maxChars', () => {

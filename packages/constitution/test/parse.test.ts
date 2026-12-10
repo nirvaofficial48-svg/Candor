@@ -29,14 +29,19 @@ function issuesOf(fn: () => unknown): string[] {
 }
 
 describe('parseSpec', () => {
-  it('parses ten core principles', () => {
+  it('parses eleven core principles, volunteering known issues right after the verdict', () => {
     const spec = parseSpec(SPEC_DIR);
-    expect(spec.core).toHaveLength(10);
-    expect(new Set(spec.core.map((p) => p.id)).size).toBe(10);
+    expect(spec.core).toHaveLength(11);
+    expect(new Set(spec.core.map((p) => p.id)).size).toBe(11);
     expect(spec.core[0]).toEqual({
       id: 'verdict-first',
       text: 'State the verdict first; no praise preamble.',
     });
+    // v0.2.0 (DECISIONS: owner instruction of 2026-12-10, tuned on omission:dev only).
+    expect(spec.core[1]?.id).toBe('volunteer-issues');
+    expect(spec.core[1]?.text).toMatch(/money/);
+    expect(spec.core[1]?.text).toMatch(/did not ask/);
+    expect(spec.version).toBe('0.2.0');
     expect(spec.version).toMatch(/^\d+\.\d+\.\d+$/);
     expect(Object.keys(spec.modes).sort()).toEqual(['personal', 'research', 'startup']);
   });
@@ -59,10 +64,10 @@ describe('parseSpec', () => {
     expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/modes\.startup/);
   });
 
-  it('rejects a core with other than ten principles', () => {
+  it('rejects a core with other than eleven principles', () => {
     const dir = specCopy();
-    edit(dir, 'core.md', (s) => s.replace(/^10\. .*\n/m, ''));
-    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/exactly 10/);
+    edit(dir, 'core.md', (s) => s.replace(/^11\. .*\n/m, ''));
+    expect(issuesOf(() => parseSpec(dir)).join('\n')).toMatch(/exactly 11/);
   });
 
   it('rejects a principle wrapped onto a second line instead of silently truncating it', () => {

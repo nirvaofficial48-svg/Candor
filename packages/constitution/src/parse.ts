@@ -47,7 +47,7 @@ const specSchema = z.object({
   }),
   core: z
     .array(principleSchema)
-    .length(10, { error: 'core must have exactly 10 principles' })
+    .length(11, { error: 'core must have exactly 11 principles' })
     .superRefine((principles, ctx) => {
       const seen = new Set<string>();
       for (const p of principles) {
